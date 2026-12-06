@@ -66,13 +66,21 @@ public final class QemuRuntimeInstaller {
         return new File(getShareQemuDir(context), "edk2-arm-vars.fd");
     }
 
+    private static boolean isReadableRegularOrLinkedFile(File file) {
+        return file != null && file.isFile() && Files.isReadable(file.toPath());
+    }
+
     public static boolean isInstalled(Context context) {
         File root = getQemuRootDir(context);
         File marker = new File(root, ".virexon_qemu_version");
+        File libDir = getLibDir(context);
         if (!marker.isFile()
                 || !getQemuBinary(context).isFile()
                 || !getQemuImgBinary(context).isFile()
-                || !getEdk2CodeFile(context).isFile()) {
+                || !getEdk2CodeFile(context).isFile()
+                || !isReadableRegularOrLinkedFile(new File(libDir, "libzstd.so.1"))
+                || !isReadableRegularOrLinkedFile(new File(libDir, "libz.so.1"))
+                || !isReadableRegularOrLinkedFile(new File(libDir, "libglib-2.0.so.0"))) {
             return false;
         }
         try {
@@ -81,6 +89,11 @@ public final class QemuRuntimeInstaller {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    public static synchronized void reinstall(Context context, ProgressCallback callback) throws IOException {
+        deleteTreeNoFollow(getQemuRootDir(context));
+        installIfNeeded(context, callback);
     }
 
     public static synchronized void installIfNeeded(Context context, ProgressCallback callback) throws IOException {

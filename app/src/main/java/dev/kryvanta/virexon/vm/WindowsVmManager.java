@@ -230,7 +230,14 @@ public final class WindowsVmManager {
         return runQemuImgWithTimeout(45_000L, extraArgs);
     }
 
+    public static boolean isLinkerLibraryError(String output) {
+        return output != null
+                && (output.contains("CANNOT LINK EXECUTABLE")
+                || (output.contains("library \"") && output.contains("not found")));
+    }
+
     private String runQemuImgWithTimeout(long timeoutMs, String... extraArgs) throws Exception {
+        QemuRuntimeInstaller.installIfNeeded(context, null);
         File qemuImg = QemuRuntimeInstaller.getQemuImgBinary(context);
         File libDir = QemuRuntimeInstaller.getLibDir(context);
         List<String> cmd = new ArrayList<>();
@@ -239,6 +246,10 @@ public final class WindowsVmManager {
         Map<String, String> env = new HashMap<>();
         env.put("LD_LIBRARY_PATH", libDir.getAbsolutePath());
         ShellProcessRunner.Result res = ShellProcessRunner.run(cmd, env, timeoutMs, "virexon-qimg", true);
+        if (res.exitCode != 0 && isLinkerLibraryError(res.stdout)) {
+            QemuRuntimeInstaller.reinstall(context, null);
+            res = ShellProcessRunner.run(cmd, env, timeoutMs, "virexon-qimg", true);
+        }
         if (res.exitCode == -1) {
             throw new IOException("qemu-img timed out");
         }

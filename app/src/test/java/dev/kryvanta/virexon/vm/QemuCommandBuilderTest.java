@@ -6,6 +6,7 @@ import org.junit.Test;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class QemuCommandBuilderTest {
@@ -106,5 +107,14 @@ public class QemuCommandBuilderTest {
     public void defaultWindows11ConfigUses64GbDisk() {
         WindowsVmConfig cfg = new WindowsVmConfig("vm-win11");
         assertEquals(64, cfg.diskSizeGb);
+    }
+
+    @Test
+    public void detectsAndroidLinkerMissingLibraryErrors() {
+        assertTrue(WindowsVmManager.isLinkerLibraryError(
+                "CANNOT LINK EXECUTABLE \"/data/user/0/dev.kryvanta.virexon/files/qemu/bin/qemu-img\": "
+                        + "library \"libzstd.so.1\" not found: needed by main executable"));
+        assertFalse(WindowsVmManager.isLinkerLibraryError("qemu-img: Could not open disk"));
+        assertFalse(WindowsVmManager.isLinkerLibraryError(null));
     }
 }
