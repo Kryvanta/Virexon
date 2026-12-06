@@ -36,7 +36,7 @@ public final class WindowsVmConfig {
         this.osPreset = PRESET_WIN11_ARM64;
         this.ramMb = 4096;
         this.cpuCores = 4;
-        this.diskSizeGb = 32;
+        this.diskSizeGb = 64;
         this.diskPath = "";
         this.isoPath = "";
         this.secondaryIsoPath = "";
@@ -77,7 +77,7 @@ public final class WindowsVmConfig {
         cfg.osPreset = obj.optString("osPreset", PRESET_WIN11_ARM64);
         cfg.ramMb = Math.max(1024, obj.optInt("ramMb", 4096));
         cfg.cpuCores = Math.max(1, Math.min(8, obj.optInt("cpuCores", 4)));
-        cfg.diskSizeGb = Math.max(4, obj.optInt("diskSizeGb", 32));
+        cfg.diskSizeGb = Math.max(4, obj.optInt("diskSizeGb", 64));
         cfg.diskPath = obj.optString("diskPath", "");
         cfg.isoPath = obj.optString("isoPath", "");
         cfg.secondaryIsoPath = obj.optString("secondaryIsoPath", "");

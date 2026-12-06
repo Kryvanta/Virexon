@@ -324,6 +324,21 @@ public final class WindowsVmManager {
         }
     }
 
+    /**
+     * Expands an existing qcow2 virtual disk in-place; shrinking is rejected to prevent data loss.
+     */
+    public void resizeQcow2Disk(WindowsVmConfig cfg, int newDiskSizeGb) throws Exception {
+        if (cfg == null) {
+            throw new IllegalArgumentException("VM config is null");
+        }
+        if (newDiskSizeGb <= cfg.diskSizeGb) {
+            throw new IllegalArgumentException("Can only grow qcow2 disk (current: " + cfg.diskSizeGb + " GB)");
+        }
+        File disk = requireQcow2Disk(cfg);
+        runQemuImgWithTimeout(20_000L, "resize", disk.getAbsolutePath(), newDiskSizeGb + "G");
+        cfg.diskSizeGb = newDiskSizeGb;
+    }
+
     private String nextVmId() {
         int n = 1;
         while (new File(vmsRootDir, "vm-" + n).exists()) {

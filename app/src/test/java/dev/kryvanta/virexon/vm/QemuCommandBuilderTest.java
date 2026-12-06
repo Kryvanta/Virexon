@@ -101,4 +101,10 @@ public class QemuCommandBuilderTest {
         assertTrue(args.contains("base=localtime"));
         assertTrue(args.contains("My Win11"));
     }
+
+    @Test
+    public void defaultWindows11ConfigUses64GbDisk() {
+        WindowsVmConfig cfg = new WindowsVmConfig("vm-win11");
+        assertEquals(64, cfg.diskSizeGb);
+    }
 }

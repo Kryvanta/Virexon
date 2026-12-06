@@ -26,6 +26,8 @@ public class WindowsAutounattendGeneratorTest {
         assertTrue(xml.contains("BypassRAMCheck"));
         assertTrue(xml.contains("BypassCPUCheck"));
         assertTrue(xml.contains("BypassStorageCheck"));
+        assertTrue(xml.contains("BypassDiskCheck"));
+        assertTrue(xml.contains("AllowUpgradesWithUnsupportedTPMOrCPU"));
         assertTrue(xml.contains("BypassNRO"));
     }
 

@@ -298,9 +298,18 @@ public class WindowsVmFragment extends Fragment {
         String[] cpuLabels = {"2 CPU", "4 CPU", "6 CPU", "8 CPU"};
         sCpu.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, cpuLabels));
 
-        Integer[] diskValues = {16, 32, 64};
-        String[] diskLabels = {"16 GB (qcow2)", "32 GB (qcow2)", "64 GB (qcow2)"};
+        Integer[] diskValues = {32, 64, 80, 128};
+        String[] diskLabels = {
+                "32 GB (qcow2 - Win10)",
+                "64 GB (qcow2 - Win11)",
+                "80 GB (qcow2)",
+                "128 GB (qcow2)"
+        };
         sDiskGb.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, diskLabels));
+
+        final boolean canResize = existing != null
+                && existing.diskPath != null
+                && existing.diskPath.toLowerCase(java.util.Locale.US).endsWith(".qcow2");
 
         if (existing != null) {
             etName.setText(existing.name);
@@ -316,7 +325,7 @@ public class WindowsVmFragment extends Fragment {
             if (cbAutoBypass != null) {
                 cbAutoBypass.setChecked(existing.autoBypassWin11Checks);
             }
-            sDiskGb.setEnabled(false);
+            sDiskGb.setEnabled(canResize);
             for (int i = 0; i < osItems.length; i++) {
                 if (osItems[i].equals(existing.osPreset)) sOs.setSelection(i);
             }
@@ -329,9 +338,14 @@ public class WindowsVmFragment extends Fragment {
             for (int i = 0; i < cpuValues.length; i++) {
                 if (cpuValues[i] == existing.cpuCores) sCpu.setSelection(i);
             }
+            int diskSel = existing.diskSizeGb > 128 ? diskValues.length - 1 : 0;
             for (int i = 0; i < diskValues.length; i++) {
-                if (diskValues[i] == existing.diskSizeGb) sDiskGb.setSelection(i);
+                if (diskValues[i] == existing.diskSizeGb) {
+                    diskSel = i;
+                    break;
+                }
             }
+            sDiskGb.setSelection(diskSel);
         } else {
             etName.setText("Win11-ARM-1");
             sRam.setSelection(2);
@@ -416,11 +430,24 @@ public class WindowsVmFragment extends Fragment {
                 existing.extraQemuArgs = extraArgs;
                 existing.enableNetwork = net;
                 existing.autoBypassWin11Checks = autoBypass;
+                final int requestedDiskGb = diskGb;
+                final boolean shouldResize = canResize && requestedDiskGb > existing.diskSizeGb;
+                final boolean triedShrink = canResize && requestedDiskGb < existing.diskSizeGb;
                 runInBackground(() -> {
                     try {
+                        if (shouldResize) {
+                            vmManager.resizeQcow2Disk(existing, requestedDiskGb);
+                        }
                         vmManager.saveVm(existing);
                         Activity act = getActivity();
-                        if (act != null) act.runOnUiThread(this::loadVmList);
+                        if (act != null) {
+                            act.runOnUiThread(() -> {
+                                if (triedShrink) {
+                                    Toast.makeText(act, "Disk size can only be expanded, not shrunk", Toast.LENGTH_SHORT).show();
+                                }
+                                loadVmList();
+                            });
+                        }
                     } catch (Exception e) {
                         Activity act = getActivity();
                         if (act != null) {
