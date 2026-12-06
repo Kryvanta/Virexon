@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/DrawerLayout"
+    android:background="@color/monolith_bg"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/FLXServerDisplay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/monolith_bg">
+
+        <LinearLayout
+            android:id="@+id/LLQuickControlBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/monolith_card_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="8dp"
+            android:paddingTop="4dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="4dp"
+            android:elevation="6dp">
+
+            <TextView
+                android:id="@+id/BTQuickMenu"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:background="@drawable/monolith_item_bg"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/quick_menu"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/BTQuickKeyboard"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/monolith_item_bg"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/keyboard"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/BTQuickTouchMode"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/monolith_item_bg"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/quick_touchpad"
+                android:textColor="@color/monolith_accent"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/BTQuickHideBar"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/monolith_item_bg"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/quick_hide"
+                android:textColor="@color/monolith_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/BTQuickShowBar"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/monolith_pill_neutral"
+            android:elevation="6dp"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:text="@string/quick_controls_pill"
+            android:textColor="@color/monolith_text_muted"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <com.google.android.material.navigation.NavigationView
+        android:id="@+id/NavigationView"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@color/monolith_surface"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:pointerIcon="arrow"
+        app:headerLayout="@layout/main_menu_header"
+        app:itemIconTint="@color/monolith_accent"
+        app:itemTextColor="@color/monolith_text_primary"
+        app:menu="@menu/xserver_menu" />
+
+    <EditText
+        android:id="@+id/XRTextInput"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:autofillHints="no"
+        android:inputType="textMultiLine"
+        android:visibility="gone"
+        tools:ignore="LabelFor" />
+</androidx.drawerlayout.widget.DrawerLayout>

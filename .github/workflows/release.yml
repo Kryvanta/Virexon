@@ -1,0 +1,128 @@
+name: Release
+
+# Push a tag such as v0.1.0 (or run it manually with a version) to fetch prebuilts, build a signed APK, and publish a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.1.0 (tag becomes v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install zstd
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zstd >/dev/null
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" >/dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch Proton and QEMU AArch64 prebuilts
+        run: |
+          chmod +x scripts/fetch-prebuilts.sh scripts/fetch-qemu-prebuilts.sh gradlew
+          ./scripts/fetch-prebuilts.sh
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo 'Missing release signing secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD' >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          echo "KEYSTORE_FILE=$PWD/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease \
+            -PversionName="${{ steps.version.outputs.version }}" \
+            -PversionCode="${{ github.run_number }}" \
+            --no-daemon
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK" "Virexon-${{ steps.version.outputs.version }}.apk"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            END_REF="$TAG"
+          else
+            END_REF="HEAD"
+          fi
+          PREV_TAG=$(git tag --merged "$END_REF" --sort=-v:refname | grep -E '^v[0-9]' | grep -Fxv "$TAG" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="$PREV_TAG..$END_REF"
+            COMPARE_URL="https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG"
+          else
+            RANGE="$END_REF"
+            COMPARE_URL="https://github.com/${{ github.repository }}/commits/$TAG"
+          fi
+          CHANGES=$(git log --no-merges --reverse --format='- %s' "$RANGE" | grep -Ev '^- (build: bump |Virexon [0-9]+\.[0-9]+\.[0-9]+$)' || true)
+          if [ -z "$CHANGES" ]; then
+            CHANGES=$(git log --no-merges --reverse --format='- %s' "$RANGE")
+          fi
+          {
+            printf '%s\n' "## What's Changed" "" "$CHANGES" ""
+            cat <<EOF
+          ## Install
+
+          1. Download **Virexon-$VERSION.apk** below and install it on an ARM64 phone running Android 8.0+.
+          2. Use **Containers** (Proton ARM64EC + Turnip + DXVK) for Windows apps and 3D games, or **Windows ARM VM** (QEMU AArch64 + EDK2 UEFI) with your own Windows 10/11 ARM64 ISO/VHDX.
+          3. Optional: install [Shizuku](https://shizuku.rikka.app/) or grant Root for 1-tap Phantom Process Killer protection and KVM / TCG Root Boost.
+
+          ## Cài đặt
+
+          1. Tải **Virexon-$VERSION.apk** bên dưới và cài lên điện thoại ARM64 chạy Android 8.0+.
+          2. Dùng mục **Containers** (Proton ARM64EC + Turnip + DXVK) cho app/game Windows, hoặc **Máy ảo Windows ARM** (QEMU AArch64 + EDK2 UEFI) với file ISO/VHDX Windows 10/11 ARM64 của bạn.
+          3. Tùy chọn: cài [Shizuku](https://shizuku.rikka.app/) hoặc cấp Root để tắt Phantom Process Killer và bật KVM / TCG Root Boost.
+
+          **Full Changelog**: $COMPARE_URL
+          EOF
+          } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Virexon-$VERSION.apk" --clobber
+          else
+            gh release create "$TAG" "Virexon-$VERSION.apk" --title "Virexon $VERSION" \
+              --notes-file notes.md --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,43 @@
+# Gradle & Android
+.gradle/
+.kotlin/
+build/
+*/build/
+*/*/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing & Secrets
+*.keystore
+*.jks
+.release/
+
+# Native / CMake / NDK
+.cxx/
+*.o
+*.a
+*.so.dbg
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Downloaded Prebuilt Caches & Rootfs
+prebuilt-cache/
+*.tar.gz
+*.tar.xz
+*.tar.zst
+*.txz
+*.tzst
+*.wcp
+*.iso
+*.img
+*.qcow2
+app/src/main/jniLibs/arm64-v8a/libevshim.so
+app/src/main/jniLibs/arm64-v8a/libSDL2.so

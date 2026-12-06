@@ -1,0 +1,44 @@
+name: Build
+
+# Builds the debug APK and runs unit tests only when triggered manually (Actions > Build > Run workflow).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install zstd
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zstd >/dev/null
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" >/dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch Proton and QEMU AArch64 prebuilts
+        run: |
+          chmod +x scripts/fetch-prebuilts.sh scripts/fetch-qemu-prebuilts.sh gradlew
+          ./scripts/fetch-prebuilts.sh
+
+      - name: Build debug APK and test
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Virexon-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

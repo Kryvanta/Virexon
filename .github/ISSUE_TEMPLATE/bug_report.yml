@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work, a container or Windows VM fails to boot, or rendering breaks in Virexon.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device, SoC and Android version
+      placeholder: "Galaxy Z Flip5 (Snapdragon 8 Gen 2, Android 15)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Virexon version and engine
+      placeholder: "Virexon 0.1.0, Engine 1 (Container) or Engine 2 (QEMU VM)"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where it happened
+      options:
+        - Container / Proton / DXVK
+        - Windows ARM VM (QEMU / EDK2)
+        - External display / Input
+        - Root / Shizuku privileges
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or logcat (if any)
+      render: text
