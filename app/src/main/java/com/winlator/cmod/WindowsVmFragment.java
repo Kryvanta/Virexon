@@ -3,6 +3,8 @@ package com.winlator.cmod;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -38,12 +40,19 @@ import com.winlator.cmod.core.PreloaderDialog;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import dev.kryvanta.virexon.VirexonDiagnostics;
+import dev.kryvanta.virexon.VirexonHardwareProbe;
 import dev.kryvanta.virexon.privilege.VirexonPrivilegeManager;
 import dev.kryvanta.virexon.vm.QemuProcessRunner;
 import dev.kryvanta.virexon.vm.VirexonVirtualizationProbe;
+import dev.kryvanta.virexon.vm.VirtioDriverDownloader;
+import dev.kryvanta.virexon.vm.VmPreflightValidator;
 import dev.kryvanta.virexon.vm.VmUriPathResolver;
 import dev.kryvanta.virexon.vm.WindowsVmConfig;
 import dev.kryvanta.virexon.vm.WindowsVmManager;
@@ -67,6 +76,7 @@ public class WindowsVmFragment extends Fragment {
     private WindowsVmManager vmManager;
     private PreloaderDialog preloaderDialog;
     private VirexonVirtualizationProbe.ProbeResult latestProbe;
+    private VirexonPrivilegeManager.PrivilegeSnapshot latestPriv;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private final ActivityResultLauncher<String[]> isoPickerLauncher =
@@ -155,6 +165,10 @@ public class WindowsVmFragment extends Fragment {
             showCreateOrEditDialog(null);
             return true;
         }
+        if (item.getItemId() == R.id.windows_vm_menu_diagnostics) {
+            showDiagnosticsDialog();
+            return true;
+        }
         return super.onOptionsItemSelected(item);
     }
 
@@ -183,8 +197,20 @@ public class WindowsVmFragment extends Fragment {
 
     private void runInBackground(Runnable task) {
         if (!executor.isShutdown()) {
-            executor.execute(task);
+            try {
+                executor.execute(task);
+            } catch (RejectedExecutionException ignored) {
+            }
         }
+    }
+
+    private void runOnActiveUiThread(Runnable action) {
+        Activity activity = getActivity();
+        if (activity == null || !isAdded() || getView() == null) return;
+        activity.runOnUiThread(() -> {
+            if (!isAdded() || getView() == null || activity.isFinishing() || activity.isDestroyed()) return;
+            action.run();
+        });
     }
 
     private void refreshHardwareProbe() {
@@ -195,9 +221,8 @@ public class WindowsVmFragment extends Fragment {
             VirexonVirtualizationProbe.ProbeResult probe = VirexonVirtualizationProbe.probe();
             VirexonPrivilegeManager.PrivilegeSnapshot priv = VirexonPrivilegeManager.probe();
             latestProbe = probe;
-            Activity activity = getActivity();
-            if (activity == null || !isAdded()) return;
-            activity.runOnUiThread(() -> {
+            latestPriv = priv;
+            runOnActiveUiThread(() -> {
                 bindProbeResult(probe);
                 bindPrivilegeSnapshot(priv);
             });
@@ -225,21 +250,22 @@ public class WindowsVmFragment extends Fragment {
         if (tvDeviceModel != null) {
             tvDeviceModel.setText("QEMU AArch64 - " + probe.cpuCores + " CPU");
         }
-        if (tvAccelBadge != null) {
+        Context ctx = getContext();
+        if (tvAccelBadge != null && ctx != null) {
             tvAccelBadge.setText(probe.recommendedMode.displayLabel);
             tvAccelBadge.setBackgroundResource(probe.recommendedMode.usesKvm || probe.rootAvailable
                     ? R.drawable.monolith_pill_ready
                     : R.drawable.monolith_pill_neutral);
-            tvAccelBadge.setTextColor(requireContext().getColor(
+            tvAccelBadge.setTextColor(ctx.getColor(
                     probe.recommendedMode.usesKvm || probe.rootAvailable
                             ? R.color.monolith_success
                             : R.color.monolith_accent_bright));
         }
         if (tvVirtDetails != null) {
-            String rootLabel = probe.rootAvailable ? "Root: Có (uid=0)" : "Root: Không (Non-Root)";
-            String kvmLabel = probe.kvmRootAccessible ? "/dev/kvm: Sẵn sàng"
-                    : (probe.gunyahExists ? "/dev/kvm: Không (/dev/gunyah)" : "/dev/kvm: Không");
-            tvVirtDetails.setText(rootLabel + " - " + kvmLabel + " - " + probe.kernelRelease);
+            String rootLabel = getString(probe.rootAvailable ? R.string.vm_root_yes : R.string.vm_root_no);
+            int kvmRes = probe.kvmRootAccessible ? R.string.vm_kvm_ready
+                    : (probe.gunyahExists ? R.string.vm_kvm_gunyah : R.string.vm_kvm_unavailable);
+            tvVirtDetails.setText(rootLabel + " - " + getString(kvmRes) + " - " + probe.kernelRelease);
         }
     }
 
@@ -263,10 +289,15 @@ public class WindowsVmFragment extends Fragment {
         Spinner sDiskGb = form.findViewById(R.id.SVmDiskGb);
         EditText etIso = form.findViewById(R.id.ETVmIsoPath);
         View btBrowseIso = form.findViewById(R.id.BTBrowseVmIso);
+        EditText etSecondaryIso = form.findViewById(R.id.ETVmSecondaryIsoPath);
+        View btBrowseSecondaryIso = form.findViewById(R.id.BTBrowseVmSecondaryIso);
+        View btClearSecondaryIso = form.findViewById(R.id.BTClearVmSecondaryIso);
         EditText etDiskOverride = form.findViewById(R.id.ETVmDiskPathOverride);
         EditText etSharedFolder = form.findViewById(R.id.ETVmSharedFolder);
         EditText etExtraQemuArgs = form.findViewById(R.id.ETVmExtraQemuArgs);
         CheckBox cbNet = form.findViewById(R.id.CBVmEnableNetwork);
+        CheckBox cbAudio = form.findViewById(R.id.CBVmEnableAudio);
+        CheckBox cbVirtioGpu = form.findViewById(R.id.CBVmEnableVirtioGpu);
         CheckBox cbAutoBypass = form.findViewById(R.id.CBVmAutoBypassWin11);
 
         String[] osItems = {
@@ -314,6 +345,9 @@ public class WindowsVmFragment extends Fragment {
         if (existing != null) {
             etName.setText(existing.name);
             etIso.setText(existing.isoPath);
+            if (etSecondaryIso != null) {
+                etSecondaryIso.setText(existing.secondaryIsoPath);
+            }
             etDiskOverride.setText(existing.diskPath);
             if (etSharedFolder != null) {
                 etSharedFolder.setText(existing.sharedFolderPath);
@@ -322,6 +356,12 @@ public class WindowsVmFragment extends Fragment {
                 etExtraQemuArgs.setText(existing.extraQemuArgs);
             }
             cbNet.setChecked(existing.enableNetwork);
+            if (cbAudio != null) {
+                cbAudio.setChecked(existing.enableAudio);
+            }
+            if (cbVirtioGpu != null) {
+                cbVirtioGpu.setChecked(existing.enableVirtioGpu);
+            }
             if (cbAutoBypass != null) {
                 cbAutoBypass.setChecked(existing.autoBypassWin11Checks);
             }
@@ -360,6 +400,15 @@ public class WindowsVmFragment extends Fragment {
             activeIsoEditText = etIso;
             isoPickerLauncher.launch(new String[]{"*/*"});
         });
+        if (btBrowseSecondaryIso != null && etSecondaryIso != null) {
+            btBrowseSecondaryIso.setOnClickListener(v -> {
+                activeIsoEditText = etSecondaryIso;
+                isoPickerLauncher.launch(new String[]{"*/*"});
+            });
+        }
+        if (btClearSecondaryIso != null && etSecondaryIso != null) {
+            btClearSecondaryIso.setOnClickListener(v -> etSecondaryIso.setText(""));
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(existing == null ? R.string.vm_create_button : R.string.edit)
@@ -376,85 +425,114 @@ public class WindowsVmFragment extends Fragment {
             int cpus = cpuValues[sCpu.getSelectedItemPosition()];
             int diskGb = diskValues[sDiskGb.getSelectedItemPosition()];
             String isoPath = etIso.getText().toString().trim();
+            String secondaryIsoPath = etSecondaryIso != null ? etSecondaryIso.getText().toString().trim() : "";
             String diskOverride = etDiskOverride.getText().toString().trim();
             String sharedFolder = etSharedFolder != null ? etSharedFolder.getText().toString().trim() : "";
             String extraArgs = etExtraQemuArgs != null ? etExtraQemuArgs.getText().toString().trim() : "";
             boolean net = cbNet.isChecked();
+            boolean audio = cbAudio == null || cbAudio.isChecked();
+            boolean virtioGpu = cbVirtioGpu != null && cbVirtioGpu.isChecked();
             boolean autoBypass = cbAutoBypass == null || cbAutoBypass.isChecked();
 
-            dialog.dismiss();
-            if (existing == null) {
-                preloaderDialog.showOnUiThread(R.string.vm_preparing_runtime);
-                runInBackground(() -> {
-                    try {
-                        WindowsVmConfig created = vmManager.createVm(
-                                name, osPreset, ramMb, cpus, diskGb,
-                                isoPath, "", accelPref, net,
-                                null
-                        );
-                        created.autoBypassWin11Checks = autoBypass;
-                        created.sharedFolderPath = sharedFolder;
-                        created.extraQemuArgs = extraArgs;
-                        if (!diskOverride.isEmpty()) {
-                            created.diskPath = diskOverride;
+            VirexonHardwareProbe.HardwareSummary hw = VirexonHardwareProbe.read(ctx);
+            List<String> warnings = VmPreflightValidator.validate(
+                    isoPath, ramMb, hw.totalRamBytes, ctx.getFilesDir().getUsableSpace());
+
+            Runnable commitSave = () -> {
+                dialog.dismiss();
+                if (existing == null) {
+                    preloaderDialog.showOnUiThread(R.string.vm_preparing_runtime);
+                    runInBackground(() -> {
+                        try {
+                            WindowsVmConfig created = vmManager.createVm(
+                                    name, osPreset, ramMb, cpus, diskGb,
+                                    isoPath, secondaryIsoPath, accelPref, net,
+                                    null
+                            );
+                            created.autoBypassWin11Checks = autoBypass;
+                            created.enableAudio = audio;
+                            created.enableVirtioGpu = virtioGpu;
+                            created.sharedFolderPath = sharedFolder;
+                            created.extraQemuArgs = extraArgs;
+                            if (!diskOverride.isEmpty()) {
+                                created.diskPath = diskOverride;
+                            }
+                            vmManager.saveVm(created);
+                            Activity act = getActivity();
+                            if (act != null) {
+                                act.runOnUiThread(() -> {
+                                    preloaderDialog.closeOnUiThread();
+                                    loadVmList();
+                                });
+                            }
+                        } catch (Exception e) {
+                            Activity act = getActivity();
+                            if (act != null) {
+                                act.runOnUiThread(() -> {
+                                    preloaderDialog.closeOnUiThread();
+                                    Toast.makeText(act, "VM Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                });
+                            }
                         }
-                        vmManager.saveVm(created);
-                        Activity act = getActivity();
-                        if (act != null) {
-                            act.runOnUiThread(() -> {
-                                preloaderDialog.closeOnUiThread();
-                                loadVmList();
-                            });
-                        }
-                    } catch (Exception e) {
-                        Activity act = getActivity();
-                        if (act != null) {
-                            act.runOnUiThread(() -> {
-                                preloaderDialog.closeOnUiThread();
-                                Toast.makeText(act, "VM Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                            });
-                        }
+                    });
+                } else {
+                    existing.name = name.isEmpty() ? existing.name : name;
+                    existing.osPreset = osPreset;
+                    existing.accelPreference = accelPref;
+                    existing.ramMb = ramMb;
+                    existing.cpuCores = cpus;
+                    existing.isoPath = isoPath;
+                    existing.secondaryIsoPath = secondaryIsoPath;
+                    if (!diskOverride.isEmpty()) {
+                        existing.diskPath = diskOverride;
                     }
-                });
-            } else {
-                existing.name = name.isEmpty() ? existing.name : name;
-                existing.osPreset = osPreset;
-                existing.accelPreference = accelPref;
-                existing.ramMb = ramMb;
-                existing.cpuCores = cpus;
-                existing.isoPath = isoPath;
-                if (!diskOverride.isEmpty()) {
-                    existing.diskPath = diskOverride;
+                    existing.sharedFolderPath = sharedFolder;
+                    existing.extraQemuArgs = extraArgs;
+                    existing.enableNetwork = net;
+                    existing.enableAudio = audio;
+                    existing.enableVirtioGpu = virtioGpu;
+                    existing.autoBypassWin11Checks = autoBypass;
+                    final int requestedDiskGb = diskGb;
+                    final boolean shouldResize = canResize && requestedDiskGb > existing.diskSizeGb;
+                    final boolean triedShrink = canResize && requestedDiskGb < existing.diskSizeGb;
+                    runInBackground(() -> {
+                        try {
+                            if (shouldResize) {
+                                vmManager.resizeQcow2Disk(existing, requestedDiskGb);
+                            }
+                            vmManager.saveVm(existing);
+                            Activity act = getActivity();
+                            if (act != null) {
+                                act.runOnUiThread(() -> {
+                                    if (triedShrink) {
+                                        Toast.makeText(act, "Disk size can only be expanded, not shrunk", Toast.LENGTH_SHORT).show();
+                                    }
+                                    loadVmList();
+                                });
+                            }
+                        } catch (Exception e) {
+                            Activity act = getActivity();
+                            if (act != null) {
+                                act.runOnUiThread(() -> Toast.makeText(act, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                            }
+                        }
+                    });
                 }
-                existing.sharedFolderPath = sharedFolder;
-                existing.extraQemuArgs = extraArgs;
-                existing.enableNetwork = net;
-                existing.autoBypassWin11Checks = autoBypass;
-                final int requestedDiskGb = diskGb;
-                final boolean shouldResize = canResize && requestedDiskGb > existing.diskSizeGb;
-                final boolean triedShrink = canResize && requestedDiskGb < existing.diskSizeGb;
-                runInBackground(() -> {
-                    try {
-                        if (shouldResize) {
-                            vmManager.resizeQcow2Disk(existing, requestedDiskGb);
-                        }
-                        vmManager.saveVm(existing);
-                        Activity act = getActivity();
-                        if (act != null) {
-                            act.runOnUiThread(() -> {
-                                if (triedShrink) {
-                                    Toast.makeText(act, "Disk size can only be expanded, not shrunk", Toast.LENGTH_SHORT).show();
-                                }
-                                loadVmList();
-                            });
-                        }
-                    } catch (Exception e) {
-                        Activity act = getActivity();
-                        if (act != null) {
-                            act.runOnUiThread(() -> Toast.makeText(act, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
-                        }
-                    }
-                });
+            };
+
+            if (!warnings.isEmpty()) {
+                StringBuilder msg = new StringBuilder();
+                for (String w : warnings) {
+                    msg.append("- ").append(w).append("\n\n");
+                }
+                new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(R.string.vm_preflight_warn_title)
+                        .setMessage(msg.toString().trim())
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.vm_preflight_continue, (d2, w2) -> commitSave.run())
+                        .show();
+            } else {
+                commitSave.run();
             }
         }));
         dialog.show();
@@ -476,8 +554,14 @@ public class WindowsVmFragment extends Fragment {
         PopupMenu popup = new PopupMenu(requireContext(), anchor);
         popup.getMenu().add(0, 1, 0, getString(R.string.edit));
         popup.getMenu().add(0, 4, 1, getString(R.string.vm_snapshots));
-        popup.getMenu().add(0, 2, 2, getString(R.string.vm_view_qemu_log));
-        popup.getMenu().add(0, 3, 3, getString(R.string.remove));
+        if (vm.diskPath != null && vm.diskPath.toLowerCase(java.util.Locale.US).endsWith(".qcow2")) {
+            popup.getMenu().add(0, 5, 2, getString(R.string.vm_compact_disk));
+        }
+        popup.getMenu().add(0, 7, 3, getString(R.string.vm_clone));
+        popup.getMenu().add(0, 8, 4, getString(R.string.vm_download_virtio));
+        popup.getMenu().add(0, 2, 5, getString(R.string.vm_view_qemu_log));
+        popup.getMenu().add(0, 6, 6, getString(R.string.vm_diagnostics));
+        popup.getMenu().add(0, 3, 7, getString(R.string.remove));
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -486,18 +570,190 @@ public class WindowsVmFragment extends Fragment {
                 case 4:
                     showSnapshotsDialog(vm);
                     return true;
+                case 5:
+                    compactVmDisk(vm);
+                    return true;
+                case 7:
+                    cloneVm(vm);
+                    return true;
+                case 8:
+                    downloadAndAttachVirtioIso(vm);
+                    return true;
                 case 2:
                     showVmLog(vm);
                     return true;
+                case 6:
+                    showDiagnosticsDialog();
+                    return true;
                 case 3:
-                    vmManager.deleteVm(vm.id);
-                    loadVmList();
+                    new AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle(R.string.remove)
+                            .setMessage(getString(R.string.vm_delete_confirm_msg, vm.name))
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.remove, (d, w) -> {
+                                vmManager.deleteVm(vm.id);
+                                loadVmList();
+                            })
+                            .show();
                     return true;
                 default:
                     return false;
             }
         });
         popup.show();
+    }
+
+    private void downloadAndAttachVirtioIso(WindowsVmConfig vm) {
+        Context ctx = requireContext();
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);
+        bar.setPadding(36, 28, 36, 12);
+        TextView status = new TextView(ctx);
+        status.setPadding(36, 8, 36, 16);
+        status.setText(R.string.loading);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.addView(bar);
+        box.addView(status);
+
+        AlertDialog dlg = new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.vm_download_virtio)
+                .setView(box)
+                .setNegativeButton(R.string.cancel, (d, w) -> cancelled.set(true))
+                .setCancelable(false)
+                .create();
+        dlg.show();
+
+        Thread dlThread = new Thread(() -> {
+            try {
+                File iso = VirtioDriverDownloader.downloadIfNeeded(ctx.getApplicationContext(), cancelled, (dl, total) -> {
+                    Activity act = getActivity();
+                    if (act == null || !isAdded()) return;
+                    act.runOnUiThread(() -> {
+                        if (!isAdded()) return;
+                        if (total > 0L) {
+                            bar.setIndeterminate(false);
+                            bar.setMax(100);
+                            bar.setProgress((int) Math.min(100L, (dl * 100L) / total));
+                            status.setText(String.format(Locale.US, "%.1f / %.1f MB",
+                                    dl / (1024.0 * 1024.0), total / (1024.0 * 1024.0)));
+                        } else {
+                            status.setText(String.format(Locale.US, "%.1f MB", dl / (1024.0 * 1024.0)));
+                        }
+                    });
+                });
+                vm.secondaryIsoPath = iso.getAbsolutePath();
+                vmManager.saveVm(vm);
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        if (dlg.isShowing() && !act.isFinishing() && !act.isDestroyed()) {
+                            dlg.dismiss();
+                        }
+                        if (isAdded()) {
+                            Toast.makeText(act, getString(R.string.vm_virtio_attached, iso.getName()), Toast.LENGTH_LONG).show();
+                            loadVmList();
+                        }
+                    });
+                }
+            } catch (Exception e) {
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        if (dlg.isShowing() && !act.isFinishing() && !act.isDestroyed()) {
+                            dlg.dismiss();
+                        }
+                        if (isAdded()) {
+                            Toast.makeText(act, "VirtIO: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        }, "VirexonVirtioDownload");
+        dlThread.setDaemon(true);
+        dlThread.start();
+    }
+
+    private void cloneVm(WindowsVmConfig vm) {
+        preloaderDialog.showOnUiThread(R.string.loading);
+        runInBackground(() -> {
+            try {
+                WindowsVmConfig cloned = vmManager.cloneVm(vm, vm.name + " (Copy)");
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        preloaderDialog.closeOnUiThread();
+                        Toast.makeText(act, getString(R.string.vm_cloned_toast, cloned.name), Toast.LENGTH_SHORT).show();
+                        loadVmList();
+                    });
+                }
+            } catch (Exception e) {
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        preloaderDialog.closeOnUiThread();
+                        Toast.makeText(act, "Clone error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            }
+        });
+    }
+
+    private void compactVmDisk(WindowsVmConfig vm) {
+        preloaderDialog.showOnUiThread(R.string.loading);
+        runInBackground(() -> {
+            try {
+                long freedBytes = vmManager.compactQcow2Disk(vm);
+                double freedMb = freedBytes / (1024.0 * 1024.0);
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        preloaderDialog.closeOnUiThread();
+                        Toast.makeText(act, getString(R.string.vm_compacted_toast, freedMb), Toast.LENGTH_LONG).show();
+                        loadVmList();
+                    });
+                }
+            } catch (Exception e) {
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        preloaderDialog.closeOnUiThread();
+                        Toast.makeText(act, "Compact error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            }
+        });
+    }
+
+    private void showDiagnosticsDialog() {
+        Context ctx = requireContext();
+        String report = VirexonDiagnostics.buildReport(
+                ctx,
+                latestProbe,
+                latestPriv,
+                vmManager != null ? vmManager.listVms() : null
+        );
+        TextView tv = new TextView(ctx);
+        tv.setText(report);
+        tv.setTextSize(11f);
+        tv.setPadding(24, 18, 24, 18);
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(tv);
+        new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.vm_diagnostics)
+                .setView(sv)
+                .setNegativeButton(R.string.ok, null)
+                .setPositiveButton(R.string.copy, (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Virexon Diagnostics", report));
+                        int nl = report.indexOf('\n');
+                        String firstLine = (nl >= 0 ? report.substring(0, nl) : report).trim();
+                        Toast.makeText(ctx, firstLine.isEmpty() ? getString(R.string.copy) : firstLine, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
     }
 
     private void showSnapshotsDialog(WindowsVmConfig vm) {
@@ -657,6 +913,20 @@ public class WindowsVmFragment extends Fragment {
                     : "UEFI / qcow2 " + vm.diskSizeGb + "GB";
             h.tvSubtitle.setText(vm.osPreset + " - " + vm.ramMb + " MB - " + vm.cpuCores + " CPU - "
                     + resolved.displayLabel + " - " + isoTag);
+            if (h.tvBadges != null) {
+                File d = (vm.diskPath != null && !vm.diskPath.isEmpty()) ? new File(vm.diskPath) : null;
+                String diskUsed = (d != null && d.isFile())
+                        ? String.format(Locale.US, "%.1f/%d GB", d.length() / (1024.0 * 1024.0 * 1024.0), vm.diskSizeGb)
+                        : (vm.diskSizeGb + " GB");
+                StringBuilder b = new StringBuilder(diskUsed);
+                if (vm.enableAudio) b.append(" - Audio");
+                if (vm.enableVirtioGpu) b.append(" - VirtIO-GPU");
+                if (vm.enableNetwork) b.append(" - WebDAV");
+                if (vm.secondaryIsoPath != null && !vm.secondaryIsoPath.trim().isEmpty()) {
+                    b.append(" - CD1: ").append(new File(vm.secondaryIsoPath.trim()).getName());
+                }
+                h.tvBadges.setText(b.toString());
+            }
             h.btRun.setOnClickListener(v -> launchVm(vm));
             h.btMenu.setOnClickListener(v -> showVmMenu(v, vm));
         }
@@ -669,6 +939,7 @@ public class WindowsVmFragment extends Fragment {
         final class Holder extends RecyclerView.ViewHolder {
             final TextView tvName;
             final TextView tvSubtitle;
+            final TextView tvBadges;
             final View btRun;
             final View btMenu;
 
@@ -676,6 +947,7 @@ public class WindowsVmFragment extends Fragment {
                 super(v);
                 tvName = v.findViewById(R.id.TVVmName);
                 tvSubtitle = v.findViewById(R.id.TVVmSubtitle);
+                tvBadges = v.findViewById(R.id.TVVmBadges);
                 btRun = v.findViewById(R.id.BTRunVm);
                 btMenu = v.findViewById(R.id.BTMenuVm);
             }

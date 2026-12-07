@@ -20,6 +20,31 @@ public final class QemuCommandBuilder {
             String edk2CodePath,
             String serialLogPath
     ) {
+        return buildArguments(config, mode, qemuBinaryPath, shareQemuDirPath, edk2CodePath, serialLogPath, null);
+    }
+
+    public static List<String> buildArguments(
+            WindowsVmConfig config,
+            VirexonVirtualizationProbe.AccelMode mode,
+            String qemuBinaryPath,
+            String shareQemuDirPath,
+            String edk2CodePath,
+            String serialLogPath,
+            String audioSocketPath
+    ) {
+        return buildArguments(config, mode, qemuBinaryPath, shareQemuDirPath, edk2CodePath, serialLogPath, audioSocketPath, 0);
+    }
+
+    public static List<String> buildArguments(
+            WindowsVmConfig config,
+            VirexonVirtualizationProbe.AccelMode mode,
+            String qemuBinaryPath,
+            String shareQemuDirPath,
+            String edk2CodePath,
+            String serialLogPath,
+            String audioSocketPath,
+            int qmpPort
+    ) {
         List<String> args = new ArrayList<>();
         args.add(qemuBinaryPath);
         if (shareQemuDirPath != null && !shareQemuDirPath.isEmpty()) {
@@ -29,18 +54,18 @@ public final class QemuCommandBuilder {
 
         if (mode != null && mode.usesKvm) {
             args.add("-machine");
-            args.add("virt,gic-version=max");
+            args.add("virt,gic-version=max,highmem=on");
             args.add("-accel");
             args.add("kvm");
             args.add("-cpu");
             args.add("host");
         } else {
             args.add("-machine");
-            args.add("virt,gic-version=3");
+            args.add("virt,gic-version=3,highmem=on");
             args.add("-accel");
-            args.add("tcg,thread=multi,tb-size=512");
+            args.add("tcg,thread=multi,tb-size=256");
             args.add("-cpu");
-            args.add("cortex-a76");
+            args.add("max,pauth-impdef=on");
         }
 
         args.add("-m");
@@ -49,45 +74,63 @@ public final class QemuCommandBuilder {
         args.add(String.valueOf(Math.max(1, config.cpuCores)));
 
         args.add("-drive");
-        args.add("if=pflash,format=raw,readonly=on,file=" + edk2CodePath);
+        args.add("if=pflash,format=raw,readonly=on,file=" + escapeQemuOptValue(edk2CodePath));
         args.add("-drive");
-        args.add("if=pflash,format=raw,file=" + config.varsPath);
+        args.add("if=pflash,format=raw,file=" + escapeQemuOptValue(config.varsPath));
 
         // Windows 10/11 ARM64 UEFI requires ramfb GOP display until in-guest VirtIO/driver loads
         args.add("-device");
         args.add("ramfb");
+        if (config.enableVirtioGpu) {
+            args.add("-device");
+            args.add("virtio-gpu-pci");
+        }
         args.add("-device");
-        args.add("qemu-xhci,id=xhci");
+        args.add("qemu-xhci,id=xhci,p2=8,p3=8");
         args.add("-device");
         args.add("usb-kbd");
         args.add("-device");
         args.add("usb-tablet");
 
+        boolean hasIso = config.isoPath != null && !config.isoPath.trim().isEmpty();
+
         if (config.diskPath != null && !config.diskPath.trim().isEmpty()) {
             String fmt = inferDiskFormat(config.diskPath);
             args.add("-drive");
-            args.add("if=none,id=hd0,file=" + config.diskPath + ",format=" + fmt + ",cache=writeback,discard=unmap");
+            args.add("if=none,id=hd0,file=" + escapeQemuOptValue(config.diskPath) + ",format=" + fmt + ",cache=writeback,aio=threads");
             args.add("-device");
-            args.add("nvme,drive=hd0,serial=virexon0");
+            args.add("nvme,id=nvme0,serial=virexon0");
+            args.add("-device");
+            args.add("nvme-ns,drive=hd0,bus=nvme0,nsid=1,bootindex=" + (hasIso ? "2" : "1"));
         }
 
-        if (config.isoPath != null && !config.isoPath.trim().isEmpty()) {
+        if (hasIso) {
             args.add("-drive");
-            args.add("if=none,id=cd0,media=cdrom,readonly=on,file=" + config.isoPath.trim());
+            args.add("if=none,id=cd0,media=cdrom,format=raw,readonly=on,aio=threads,file=" + escapeQemuOptValue(config.isoPath.trim()));
             args.add("-device");
-            args.add("usb-storage,drive=cd0,bootindex=1");
+            args.add("usb-storage,id=" + QemuQmpClient.DEVICE_CD0 + ",drive=cd0,bootindex=1");
+        } else {
+            args.add("-drive");
+            args.add("if=none,id=cd0,media=cdrom,readonly=on");
+            args.add("-device");
+            args.add("usb-storage,id=" + QemuQmpClient.DEVICE_CD0 + ",drive=cd0");
         }
 
         if (config.secondaryIsoPath != null && !config.secondaryIsoPath.trim().isEmpty()) {
             args.add("-drive");
-            args.add("if=none,id=cd1,media=cdrom,readonly=on,file=" + config.secondaryIsoPath.trim());
+            args.add("if=none,id=cd1,media=cdrom,format=raw,readonly=on,aio=threads,file=" + escapeQemuOptValue(config.secondaryIsoPath.trim()));
             args.add("-device");
-            args.add("usb-storage,drive=cd1");
+            args.add("usb-storage,id=" + QemuQmpClient.DEVICE_CD1 + ",drive=cd1");
+        } else {
+            args.add("-drive");
+            args.add("if=none,id=cd1,media=cdrom,readonly=on");
+            args.add("-device");
+            args.add("usb-storage,id=" + QemuQmpClient.DEVICE_CD1 + ",drive=cd1");
         }
 
         if (config.sharedFolderPath != null && !config.sharedFolderPath.trim().isEmpty()) {
             args.add("-drive");
-            args.add("if=none,id=share0,format=raw,readonly=on,file=fat:ro:" + config.sharedFolderPath.trim());
+            args.add("if=none,id=share0,format=raw,readonly=on,file=fat:ro:" + escapeQemuOptValue(config.sharedFolderPath.trim()));
             args.add("-device");
             args.add("usb-storage,drive=share0");
         }
@@ -102,9 +145,22 @@ public final class QemuCommandBuilder {
             args.add("none");
         }
 
+        if (config.enableAudio && audioSocketPath != null && !audioSocketPath.trim().isEmpty()) {
+            args.add("-audiodev");
+            args.add("pa,id=snd0,server=unix:" + audioSocketPath.trim());
+            args.add("-device");
+            args.add("intel-hda");
+            args.add("-device");
+            args.add("hda-duplex,audiodev=snd0");
+        }
+
         int vncDisplay = Math.max(0, config.vncPort - 5900);
         args.add("-vnc");
         args.add("127.0.0.1:" + vncDisplay);
+        if (qmpPort > 0) {
+            args.add("-qmp");
+            args.add("tcp:127.0.0.1:" + qmpPort + ",server=on,wait=off");
+        }
         if (serialLogPath != null && !serialLogPath.isEmpty()) {
             args.add("-serial");
             args.add("file:" + serialLogPath);
@@ -187,5 +243,9 @@ public final class QemuCommandBuilder {
     public static String shellQuote(String arg) {
         if (arg == null) return "''";
         return "'" + arg.replace("'", "'\"'\"'") + "'";
+    }
+
+    private static String escapeQemuOptValue(String val) {
+        return val == null ? "" : val.replace(",", ",,");
     }
 }

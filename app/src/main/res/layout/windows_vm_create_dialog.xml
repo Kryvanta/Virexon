@@ -155,6 +155,47 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
+            android:text="@string/vm_secondary_iso_label"
+            android:textColor="@color/monolith_text_muted"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/ETVmSecondaryIsoPath"
+                style="@style/EditText.Dark"
+                android:layout_width="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:hint="virtio-win.iso (optional)"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <Button
+                android:id="@+id/BTBrowseVmSecondaryIso"
+                style="@style/ButtonNeutral.Dark"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="4dp"
+                android:text="@string/browse" />
+
+            <Button
+                android:id="@+id/BTClearVmSecondaryIso"
+                style="@style/ButtonNeutral.Dark"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="@string/clear" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
             android:text="@string/vm_existing_disk_optional"
             android:textColor="@color/monolith_text_muted"
             android:textSize="12sp" />
@@ -209,6 +250,24 @@
             android:layout_height="wrap_content"
             android:checked="true"
             android:text="@string/vm_enable_network" />
+
+        <CheckBox
+            android:id="@+id/CBVmEnableAudio"
+            style="@style/CheckBox.Dark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:checked="true"
+            android:text="@string/vm_enable_audio" />
+
+        <CheckBox
+            android:id="@+id/CBVmEnableVirtioGpu"
+            style="@style/CheckBox.Dark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:checked="false"
+            android:text="@string/vm_enable_virtio_gpu" />
 
         <CheckBox
             android:id="@+id/CBVmAutoBypassWin11"

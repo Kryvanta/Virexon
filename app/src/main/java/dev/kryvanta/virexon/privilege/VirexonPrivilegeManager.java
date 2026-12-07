@@ -146,6 +146,7 @@ public final class VirexonPrivilegeManager {
 
     public static synchronized void release() {
         refreshCallback.set(null);
+        unbindService();
         if (!initialized) {
             return;
         }
@@ -156,6 +157,19 @@ public final class VirexonPrivilegeManager {
         } catch (Throwable ignored) {
         }
         initialized = false;
+    }
+
+    public static void unbindService() {
+        synchronized (LOCK) {
+            boundService = null;
+            pendingLatch = null;
+        }
+        if (userServiceArgs != null) {
+            try {
+                Shizuku.unbindUserService(userServiceArgs, CONNECTION, true);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     public static void setOnPrivilegeChangedListener(Runnable callback) {
@@ -322,8 +336,17 @@ public final class VirexonPrivilegeManager {
             }
             latch = pendingLatch;
         }
-        latch.await(8000L, TimeUnit.MILLISECONDS);
+        boolean attached = latch.await(8000L, TimeUnit.MILLISECONDS);
         synchronized (LOCK) {
+            if (pendingLatch == latch) {
+                pendingLatch = null;
+            }
+            if (!attached && boundService == null && userServiceArgs != null) {
+                try {
+                    Shizuku.unbindUserService(userServiceArgs, CONNECTION, false);
+                } catch (Throwable ignored) {
+                }
+            }
             return boundService;
         }
     }

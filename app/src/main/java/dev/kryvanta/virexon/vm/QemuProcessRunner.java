@@ -35,6 +35,8 @@ public final class QemuProcessRunner {
     private final File pidFile;
     private final File logFile;
     private final AtomicBoolean stopping = new AtomicBoolean(false);
+    private volatile String audioSocketPath;
+    private final int qmpPort;
     private Process process;
     private Thread logThread;
 
@@ -50,6 +52,15 @@ public final class QemuProcessRunner {
         this.vmDir = vmDir;
         this.pidFile = new File(vmDir, "qemu.pid");
         this.logFile = new File(vmDir, "qemu.log");
+        this.qmpPort = Math.max(1024, config.vncPort) + 1000;
+    }
+
+    public int getQmpPort() {
+        return qmpPort;
+    }
+
+    public void setAudioSocketPath(String audioSocketPath) {
+        this.audioSocketPath = audioSocketPath;
     }
 
     public File getLogFile() {
@@ -76,7 +87,9 @@ public final class QemuProcessRunner {
                 QemuRuntimeInstaller.getQemuBinary(context).getAbsolutePath(),
                 QemuRuntimeInstaller.getShareQemuDir(context).getAbsolutePath(),
                 QemuRuntimeInstaller.getEdk2CodeFile(context).getAbsolutePath(),
-                serialLog.getAbsolutePath()
+                serialLog.getAbsolutePath(),
+                audioSocketPath,
+                qmpPort
         );
 
         String libDir = QemuRuntimeInstaller.getLibDir(context).getAbsolutePath();
@@ -106,7 +119,8 @@ public final class QemuProcessRunner {
                  BufferedReader reader = new BufferedReader(
                          new InputStreamReader(running.getInputStream(), StandardCharsets.UTF_8))) {
                 String header = "[Virexon VM] mode=" + accelMode.displayLabel
-                        + " vnc=127.0.0.1:" + config.vncPort + "\n";
+                        + " vnc=127.0.0.1:" + config.vncPort
+                        + "\n[Virexon VM] cmd=" + String.join(" ", qemuArgs) + "\n";
                 logOut.write(header.getBytes(StandardCharsets.UTF_8));
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -124,6 +138,11 @@ public final class QemuProcessRunner {
                 code = running.waitFor();
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
+            }
+            synchronized (QemuProcessRunner.this) {
+                if (process == running) {
+                    process = null;
+                }
             }
             if (listener != null && !stopping.get()) {
                 listener.onExited(code);

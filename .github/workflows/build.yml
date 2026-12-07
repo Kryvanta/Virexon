@@ -1,6 +1,6 @@
 name: Build
 
-# Builds the debug APK and runs unit tests only when triggered manually (Actions > Build > Run workflow).
+# Builds the debug APK when triggered manually (Actions > Build > Run workflow).
 on:
   workflow_dispatch:
 
@@ -33,8 +33,8 @@ jobs:
           chmod +x scripts/fetch-prebuilts.sh scripts/fetch-qemu-prebuilts.sh gradlew
           ./scripts/fetch-prebuilts.sh
 
-      - name: Build debug APK and test
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -39,6 +39,10 @@ public final class ShaderCacheManager {
 
     private ShaderCacheManager() {}
 
+    public static List<File> defaultRoots(File homePath, File tmpDir, File rootTmpDir) {
+        return Arrays.asList(homePath, tmpDir, rootTmpDir);
+    }
+
     public static long measureCacheBytes(List<File> roots) {
         if (roots == null) return 0L;
         long total = 0L;

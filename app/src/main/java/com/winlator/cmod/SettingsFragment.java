@@ -467,23 +467,23 @@ public class SettingsFragment extends Fragment {
         return view;
     }
 
+    public static int getPerfProfileLabelRes(VirexonPerfProfile profile) {
+        if (profile == null) return R.string.perf_balanced;
+        switch (profile) {
+            case POWER_SAVER:
+                return R.string.perf_power_saver;
+            case GAMING:
+                return R.string.perf_gaming;
+            case BALANCED:
+            default:
+                return R.string.perf_balanced;
+        }
+    }
+
     private void updatePerfProfileButtonText(Button btn) {
         VirexonPerfProfile current = VirexonPerfProfile.fromKey(
                 preferences.getString(VirexonPerfProfile.PREF_KEY, VirexonPerfProfile.BALANCED.key));
-        int labelRes;
-        switch (current) {
-            case POWER_SAVER:
-                labelRes = R.string.perf_power_saver;
-                break;
-            case GAMING:
-                labelRes = R.string.perf_gaming;
-                break;
-            case BALANCED:
-            default:
-                labelRes = R.string.perf_balanced;
-                break;
-        }
-        btn.setText(getString(R.string.perf_profile_button) + ": " + getString(labelRes));
+        btn.setText(getString(R.string.perf_profile_button) + ": " + getString(getPerfProfileLabelRes(current)));
     }
 
     private void showPerfProfilePicker(Context context, Button btn) {
@@ -516,25 +516,33 @@ public class SettingsFragment extends Fragment {
     }
 
     private void clearShaderCachesAsync(Context context) {
+        final Context appCtx = context.getApplicationContext();
         preloaderDialog.showOnUiThread(R.string.loading);
-        Executors.newSingleThreadExecutor().execute(() -> {
-            ImageFs fs = ImageFs.find(context);
-            List<File> roots = Arrays.asList(
-                    new File(fs.home_path),
-                    fs.getTmpDir(),
-                    new File(fs.getRootDir(), "tmp")
-            );
-            ShaderCacheManager.ClearResult res = ShaderCacheManager.clearShaderCaches(roots);
-            Activity act = getActivity();
-            if (act != null && isAdded()) {
-                act.runOnUiThread(() -> {
-                    preloaderDialog.closeOnUiThread();
-                    double mb = res.bytesFreed / (1024.0 * 1024.0);
-                    String msg = getString(R.string.shader_cache_cleared, res.filesDeleted, mb);
-                    AppUtils.showToast(act, msg);
-                });
-            }
-        });
+        ExecutorService shaderExecutor = Executors.newSingleThreadExecutor();
+        try {
+            shaderExecutor.execute(() -> {
+                ImageFs fs = ImageFs.find(appCtx);
+                List<File> roots = ShaderCacheManager.defaultRoots(
+                        new File(fs.home_path),
+                        fs.getTmpDir(),
+                        new File(fs.getRootDir(), "tmp")
+                );
+                ShaderCacheManager.ClearResult res = ShaderCacheManager.clearShaderCaches(roots);
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        preloaderDialog.closeOnUiThread();
+                        if (isAdded()) {
+                            double mb = res.bytesFreed / (1024.0 * 1024.0);
+                            String msg = getString(R.string.shader_cache_cleared, res.filesDeleted, mb);
+                            AppUtils.showToast(act, msg);
+                        }
+                    });
+                }
+            });
+        } finally {
+            shaderExecutor.shutdown();
+        }
     }
 
     private void updateTheme(boolean isDarkMode) {
@@ -787,27 +795,35 @@ public class SettingsFragment extends Fragment {
 
         preloaderDialog.showOnUiThread(R.string.backing_up_data);
 
-        int availableProcessors = Runtime.getRuntime().availableProcessors();
-        ExecutorService compressionExecutor = Executors.newFixedThreadPool(availableProcessors);
-
-        compressionExecutor.execute(() -> {
-            try {
-                TarCompressorUtils.archive(new File[]{dataDir}, backupFile, file -> {
-                    // Exclude the problematic directory
-                    String excludePath = "imagefs/tmp/.sysvshm";
-                    return !file.getAbsolutePath().contains(excludePath);
-                });
-                getActivity().runOnUiThread(() -> {
-                    preloaderDialog.closeOnUiThread();
-                    AppUtils.showToast(getContext(), "Backup completed: " + backupFile.getPath());
-                });
-            } catch (Exception e) {
-                getActivity().runOnUiThread(() -> {
-                    preloaderDialog.closeOnUiThread();
-                    AppUtils.showToast(getContext(), "Backup failed.");
-                });
-            }
-        });
+        ExecutorService compressionExecutor = Executors.newSingleThreadExecutor();
+        try {
+            compressionExecutor.execute(() -> {
+                try {
+                    TarCompressorUtils.archive(new File[]{dataDir}, backupFile, file -> {
+                        // Exclude the problematic directory
+                        String excludePath = "imagefs/tmp/.sysvshm";
+                        return !file.getAbsolutePath().contains(excludePath);
+                    });
+                    Activity act = getActivity();
+                    if (act != null && isAdded()) {
+                        act.runOnUiThread(() -> {
+                            preloaderDialog.closeOnUiThread();
+                            AppUtils.showToast(act, "Backup completed: " + backupFile.getPath());
+                        });
+                    }
+                } catch (Exception e) {
+                    Activity act = getActivity();
+                    if (act != null && isAdded()) {
+                        act.runOnUiThread(() -> {
+                            preloaderDialog.closeOnUiThread();
+                            AppUtils.showToast(act, "Backup failed.");
+                        });
+                    }
+                }
+            });
+        } finally {
+            compressionExecutor.shutdown();
+        }
     }
 
 

@@ -30,6 +30,7 @@ public final class RfbVncClient {
         void onConnected(int width, int height, String desktopName);
         void onFramebufferUpdated(int[] pixels, int width, int height);
         void onDisconnected(String reason);
+        default void onServerClipboard(String text) {}
     }
 
     private final String host;
@@ -44,6 +45,7 @@ public final class RfbVncClient {
     });
 
     private static final int MAX_FRAME_BYTES = 64 * 1024 * 1024;
+    private static final int MAX_CLIPBOARD_BYTES = 256 * 1024;
 
     private volatile Socket socket;
     private DataInputStream in;
@@ -120,7 +122,20 @@ public final class RfbVncClient {
                         in.skipBytes(3);
                         int textLen = in.readInt();
                         if (textLen > 0) {
-                            in.skipBytes(Math.min(textLen, 1024 * 1024));
+                            int readLen = Math.min(textLen, MAX_CLIPBOARD_BYTES);
+                            byte[] clipBytes = new byte[readLen];
+                            in.readFully(clipBytes);
+                            if (textLen > readLen) {
+                                int toSkip = textLen - readLen;
+                                while (toSkip > 0) {
+                                    int skipped = in.skipBytes(toSkip);
+                                    if (skipped <= 0) break;
+                                    toSkip -= skipped;
+                                }
+                            }
+                            if (listener != null) {
+                                listener.onServerClipboard(new String(clipBytes, StandardCharsets.ISO_8859_1));
+                            }
                         }
                         break;
                     default:
@@ -334,8 +349,10 @@ public final class RfbVncClient {
             int fbWidth,
             int fbHeight
     ) {
-        if (w <= 0 || h <= 0 || pixels == null) return;
-        int[] tmp = new int[w * h];
+        if (w <= 0 || h <= 0 || pixels == null || fbWidth <= 0 || fbHeight <= 0) return;
+        long total = (long) w * h;
+        if (total > MAX_FRAME_BYTES / 4L || pixels.length < (long) fbWidth * fbHeight) return;
+        int[] tmp = new int[(int) total];
         for (int row = 0; row < h; row++) {
             int sy = srcY + row;
             if (sy < 0 || sy >= fbHeight) continue;
@@ -391,6 +408,47 @@ public final class RfbVncClient {
             });
         } catch (RejectedExecutionException ignored) {
         }
+    }
+
+    public static byte[] encodeClientCutText(String text) {
+        byte[] payload = (text == null ? "" : text).getBytes(StandardCharsets.ISO_8859_1);
+        int len = Math.min(payload.length, MAX_CLIPBOARD_BYTES);
+        byte[] msg = new byte[8 + len];
+        msg[0] = 6; // RFB ClientCutText
+        msg[4] = (byte) ((len >>> 24) & 0xff);
+        msg[5] = (byte) ((len >>> 16) & 0xff);
+        msg[6] = (byte) ((len >>> 8) & 0xff);
+        msg[7] = (byte) (len & 0xff);
+        System.arraycopy(payload, 0, msg, 8, len);
+        return msg;
+    }
+
+    public void sendClientCutText(String text) {
+        if (!running.get() || text == null || text.isEmpty() || sendExecutor.isShutdown()) return;
+        final byte[] msg = encodeClientCutText(text);
+        try {
+            sendExecutor.execute(() -> {
+                synchronized (writeLock) {
+                    if (out == null) return;
+                    try {
+                        out.write(msg);
+                        out.flush();
+                    } catch (IOException ignored) {
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
+    public void sendRightClick(int x, int y) {
+        sendPointerEvent(4, x, y);
+        sendPointerEvent(0, x, y);
+    }
+
+    public void sendScrollEvent(int x, int y, boolean scrollUp) {
+        sendPointerEvent(scrollUp ? 8 : 16, x, y);
+        sendPointerEvent(0, x, y);
     }
 
     public void sendKeyEvent(boolean down, int keysym) {

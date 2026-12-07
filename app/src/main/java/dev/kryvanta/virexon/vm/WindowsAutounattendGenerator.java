@@ -22,56 +22,50 @@ public final class WindowsAutounattendGenerator {
     private WindowsAutounattendGenerator() {}
 
     public static String buildAutounattendXml() {
-        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" "
-                + "xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\">\n"
-                + "  <settings pass=\"windowsPE\">\n"
-                + "    <component name=\"Microsoft-Windows-Setup\" processorArchitecture=\"arm64\" "
-                + "publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n"
-                + "      <RunSynchronous>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>1</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>2</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>3</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>4</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassCPUCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>5</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassStorageCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>6</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassDiskCheck /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>7</Order>\n"
-                + "          <Path>reg add HKLM\\SYSTEM\\Setup\\MoSetup /v AllowUpgradesWithUnsupportedTPMOrCPU /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "      </RunSynchronous>\n"
-                + "    </component>\n"
-                + "  </settings>\n"
-                + "  <settings pass=\"specialize\">\n"
-                + "    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"arm64\" "
-                + "publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n"
-                + "      <RunSynchronous>\n"
-                + "        <RunSynchronousCommand wcm:action=\"add\">\n"
-                + "          <Order>1</Order>\n"
-                + "          <Path>reg add HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE /v BypassNRO /t REG_DWORD /d 1 /f</Path>\n"
-                + "        </RunSynchronousCommand>\n"
-                + "      </RunSynchronous>\n"
-                + "    </component>\n"
-                + "  </settings>\n"
-                + "</unattend>\n";
+        StringBuilder sb = new StringBuilder();
+        sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
+                .append("<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" ")
+                .append("xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\" ")
+                .append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n")
+                .append("  <settings pass=\"windowsPE\">\n")
+                .append("    <component name=\"Microsoft-Windows-Setup\" processorArchitecture=\"arm64\" ")
+                .append("publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n")
+                .append("      <RunSynchronous>\n");
+        appendRunSyncReg(sb, 1, "Bypass TPM 2.0 check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassTPMCheck");
+        appendRunSyncReg(sb, 2, "Bypass Secure Boot check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassSecureBootCheck");
+        appendRunSyncReg(sb, 3, "Bypass RAM check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassRAMCheck");
+        appendRunSyncReg(sb, 4, "Bypass CPU check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassCPUCheck");
+        appendRunSyncReg(sb, 5, "Bypass storage check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassStorageCheck");
+        appendRunSyncReg(sb, 6, "Bypass disk check", "HKLM\\SYSTEM\\Setup\\LabConfig", "BypassDiskCheck");
+        appendRunSyncReg(sb, 7, "Allow upgrade without TPM or CPU check", "HKLM\\SYSTEM\\Setup\\MoSetup", "AllowUpgradesWithUnsupportedTPMOrCPU");
+        sb.append("      </RunSynchronous>\n")
+                .append("    </component>\n")
+                .append("  </settings>\n")
+                .append("  <settings pass=\"specialize\">\n")
+                .append("    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"arm64\" ")
+                .append("publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n")
+                .append("      <RunSynchronous>\n");
+        appendRunSyncReg(sb, 1, "Bypass Microsoft account requirement during OOBE", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE", "BypassNRO");
+        sb.append("      </RunSynchronous>\n")
+                .append("    </component>\n")
+                .append("  </settings>\n")
+                .append("</unattend>\n");
+        return sb.toString();
+    }
+
+    private static void appendRunSyncReg(
+            StringBuilder sb,
+            int order,
+            String description,
+            String regKey,
+            String valueName
+    ) {
+        sb.append("        <RunSynchronousCommand wcm:action=\"add\">\n")
+                .append("          <Order>").append(order).append("</Order>\n")
+                .append("          <Description>").append(description).append("</Description>\n")
+                .append("          <Path>reg.exe add \"").append(regKey).append("\" /v ")
+                .append(valueName).append(" /t REG_DWORD /d 1 /f</Path>\n")
+                .append("        </RunSynchronousCommand>\n");
     }
 
     public static void writeAutounattendIso(File targetFile) throws IOException {

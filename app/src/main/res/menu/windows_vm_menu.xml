@@ -6,4 +6,8 @@
         android:icon="@drawable/icon_add"
         android:title="@string/vm_create_button"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/windows_vm_menu_diagnostics"
+        android:title="@string/vm_diagnostics"
+        app:showAsAction="never" />
 </menu>

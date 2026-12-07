@@ -25,6 +25,8 @@ public final class WindowsVmConfig {
     public String varsPath;
     public VirexonVirtualizationProbe.AccelPreference accelPreference;
     public boolean enableNetwork;
+    public boolean enableAudio;
+    public boolean enableVirtioGpu;
     public boolean autoBypassWin11Checks;
     public String sharedFolderPath;
     public String extraQemuArgs;
@@ -43,6 +45,8 @@ public final class WindowsVmConfig {
         this.varsPath = "";
         this.accelPreference = VirexonVirtualizationProbe.AccelPreference.AUTO;
         this.enableNetwork = true;
+        this.enableAudio = true;
+        this.enableVirtioGpu = false;
         this.autoBypassWin11Checks = true;
         this.sharedFolderPath = "";
         this.extraQemuArgs = "";
@@ -63,6 +67,8 @@ public final class WindowsVmConfig {
         obj.put("varsPath", varsPath != null ? varsPath : "");
         obj.put("accelPreference", accelPreference != null ? accelPreference.key : "auto");
         obj.put("enableNetwork", enableNetwork);
+        obj.put("enableAudio", enableAudio);
+        obj.put("enableVirtioGpu", enableVirtioGpu);
         obj.put("autoBypassWin11Checks", autoBypassWin11Checks);
         obj.put("sharedFolderPath", sharedFolderPath != null ? sharedFolderPath : "");
         obj.put("extraQemuArgs", extraQemuArgs != null ? extraQemuArgs : "");
@@ -85,6 +91,8 @@ public final class WindowsVmConfig {
         cfg.accelPreference = VirexonVirtualizationProbe.AccelPreference.fromKey(
                 obj.optString("accelPreference", "auto"));
         cfg.enableNetwork = obj.optBoolean("enableNetwork", true);
+        cfg.enableAudio = obj.optBoolean("enableAudio", true);
+        cfg.enableVirtioGpu = obj.optBoolean("enableVirtioGpu", false);
         cfg.autoBypassWin11Checks = obj.optBoolean("autoBypassWin11Checks", true);
         cfg.sharedFolderPath = obj.optString("sharedFolderPath", "");
         cfg.extraQemuArgs = obj.optString("extraQemuArgs", "");

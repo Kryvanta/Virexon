@@ -17,7 +17,7 @@ public final class ShellProcessRunner {
     public static final String SU_PATH_PREFIX =
             "PATH=/product/bin:/apex/com.android.runtime/bin:/system/bin:/system/xbin:/sbin:/debug_ramdisk:$PATH";
     private static final long MIN_TIMEOUT_MS = 500L;
-    private static final long MAX_TIMEOUT_MS = 60_000L;
+    private static final long MAX_TIMEOUT_MS = 180_000L;
     private static final long STREAM_JOIN_MS = 500L;
 
     public static final class Result {

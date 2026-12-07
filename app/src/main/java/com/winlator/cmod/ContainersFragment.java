@@ -63,14 +63,26 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+import dev.kryvanta.virexon.ShaderCacheManager;
+import dev.kryvanta.virexon.VirexonPerfProfile;
+import dev.kryvanta.virexon.VirexonTelemetry;
 
 public class ContainersFragment extends Fragment {
     private static final int REQUEST_CODE_IMPORT_CONTAINER = 1070;
     private RecyclerView recyclerView;
     private TextView emptyTextView;
     private View emptyStateView;
+    private TextView tvContainerTelemetry;
+    private TextView btContainerPerfProfile;
+    private TextView btContainerClearShaders;
     private ContainerManager manager;
     private PreloaderDialog preloaderDialog;
+    private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
 
     private MenuItem favoriteItem;
 
@@ -108,6 +120,9 @@ public class ContainersFragment extends Fragment {
         TextView tvModel = rootView.findViewById(R.id.TVHardwareModel);
         TextView tvGpuBadge = rootView.findViewById(R.id.TVHardwareGpuBadge);
         TextView tvSpecs = rootView.findViewById(R.id.TVHardwareSpecs);
+        tvContainerTelemetry = rootView.findViewById(R.id.TVContainerTelemetry);
+        btContainerPerfProfile = rootView.findViewById(R.id.BTContainerPerfProfile);
+        btContainerClearShaders = rootView.findViewById(R.id.BTContainerClearShaders);
         if (tvModel != null) tvModel.setText(hw.deviceModel);
         if (tvGpuBadge != null) tvGpuBadge.setText(hw.gpuStatus);
         if (tvSpecs != null) {
@@ -116,6 +131,12 @@ public class ContainersFragment extends Fragment {
                     + dev.kryvanta.virexon.VirexonHardwareProbe.formatGib(hw.availRamBytes) + " / "
                     + dev.kryvanta.virexon.VirexonHardwareProbe.formatGib(hw.totalRamBytes) + " - "
                     + hw.androidVersion);
+        }
+        if (btContainerPerfProfile != null) {
+            btContainerPerfProfile.setOnClickListener(v -> showContainerPerfProfilePicker());
+        }
+        if (btContainerClearShaders != null) {
+            btContainerClearShaders.setOnClickListener(v -> clearContainerShaderCaches());
         }
 
         View createFirstButton = rootView.findViewById(R.id.BTCreateFirstContainer);
@@ -149,6 +170,132 @@ public class ContainersFragment extends Fragment {
         super.onResume();
         // re-create the menu so the icon always matches current favorite
         requireActivity().invalidateOptionsMenu();
+        refreshContainerDashboard();
+    }
+
+    @Override
+    public void onDestroyView() {
+        tvContainerTelemetry = null;
+        btContainerPerfProfile = null;
+        btContainerClearShaders = null;
+        super.onDestroyView();
+    }
+
+    @Override
+    public void onDestroy() {
+        bgExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void refreshContainerDashboard() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
+        VirexonPerfProfile profile = VirexonPerfProfile.fromKey(
+                prefs.getString(VirexonPerfProfile.PREF_KEY, VirexonPerfProfile.BALANCED.key));
+        if (btContainerPerfProfile != null) {
+            btContainerPerfProfile.setText(getString(SettingsFragment.getPerfProfileLabelRes(profile)));
+        }
+        VirexonTelemetry.Snapshot snap = VirexonTelemetry.sample(ctx);
+        if (tvContainerTelemetry != null) {
+            String tempPart = snap.batteryTempC != null
+                    ? String.format(Locale.US, " %.1f C", snap.batteryTempC) : "";
+            String hotPart = snap.thermalLevel == VirexonTelemetry.ThermalLevel.HOT ? " HOT" : "";
+            tvContainerTelemetry.setText(snap.ramUsedMb + "/" + snap.ramTotalMb + " MB" + tempPart + hotPart);
+            if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.HOT) {
+                tvContainerTelemetry.setTextColor(Color.parseColor("#EF4444"));
+            } else if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.WARM) {
+                tvContainerTelemetry.setTextColor(Color.parseColor("#F59E0B"));
+            } else {
+                tvContainerTelemetry.setTextColor(ctx.getColor(R.color.monolith_text_muted));
+            }
+        }
+        if (bgExecutor.isShutdown()) return;
+        final Context appCtx = ctx.getApplicationContext();
+        try {
+            bgExecutor.execute(() -> {
+                ImageFs fs = ImageFs.find(appCtx);
+                long cacheBytes = ShaderCacheManager.measureCacheBytes(
+                        ShaderCacheManager.defaultRoots(new File(fs.home_path), fs.getTmpDir(), new File(fs.getRootDir(), "tmp")));
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(() -> {
+                        if (isAdded() && btContainerClearShaders != null) {
+                            double mb = cacheBytes / (1024.0 * 1024.0);
+                            btContainerClearShaders.setText(getString(R.string.clear_shader_cache_button)
+                                    + (cacheBytes > 0L ? String.format(Locale.US, " (%.1fM)", mb) : ""));
+                        }
+                    });
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
+    private void showContainerPerfProfilePicker() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
+        final VirexonPerfProfile[] values = {
+                VirexonPerfProfile.POWER_SAVER,
+                VirexonPerfProfile.BALANCED,
+                VirexonPerfProfile.GAMING
+        };
+        final String[] labels = {
+                getString(R.string.perf_power_saver),
+                getString(R.string.perf_balanced),
+                getString(R.string.perf_gaming)
+        };
+        VirexonPerfProfile current = VirexonPerfProfile.fromKey(
+                prefs.getString(VirexonPerfProfile.PREF_KEY, VirexonPerfProfile.BALANCED.key));
+        int checked = 1;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == current) checked = i;
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle(R.string.perf_profile_button)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    prefs.edit().putString(VirexonPerfProfile.PREF_KEY, values[which].key).apply();
+                    refreshContainerDashboard();
+                    AppUtils.showToast(ctx, labels[which]);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void clearContainerShaderCaches() {
+        Context ctx = getContext();
+        if (ctx == null || bgExecutor.isShutdown()) return;
+        final Context appCtx = ctx.getApplicationContext();
+        preloaderDialog.showOnUiThread(R.string.loading);
+        try {
+            bgExecutor.execute(() -> {
+                try {
+                    ImageFs fs = ImageFs.find(appCtx);
+                    ShaderCacheManager.ClearResult res = ShaderCacheManager.clearShaderCaches(
+                            ShaderCacheManager.defaultRoots(new File(fs.home_path), fs.getTmpDir(), new File(fs.getRootDir(), "tmp")));
+                    Activity act = getActivity();
+                    if (act != null && isAdded()) {
+                        act.runOnUiThread(() -> {
+                            preloaderDialog.closeOnUiThread();
+                            if (isAdded()) {
+                                double mb = res.bytesFreed / (1024.0 * 1024.0);
+                                AppUtils.showToast(act, getString(R.string.shader_cache_cleared, res.filesDeleted, mb));
+                                refreshContainerDashboard();
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    Activity act = getActivity();
+                    if (act != null) {
+                        act.runOnUiThread(preloaderDialog::closeOnUiThread);
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            preloaderDialog.closeOnUiThread();
+        }
     }
 
     @Override
@@ -219,9 +366,9 @@ public class ContainersFragment extends Fragment {
                         .commit();
                 return true;
 
-//            case R.id.containers_menu_import:
-//                showImportInfoDialog();
-//                return true;
+            case R.id.containers_menu_import:
+                showImportInfoDialog();
+                return true;
 
             case R.id.action_big_picture_mode:
                 toggleBigPictureMode();

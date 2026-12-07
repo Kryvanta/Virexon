@@ -32,11 +32,11 @@
         app:showAsAction="ifRoom" />
 
 
-<!--    <item-->
-<!--        android:id="@+id/containers_menu_import"-->
-<!--        android:title="Import Container"-->
-<!--        android:icon="@drawable/icon_action_bar_import"-->
-<!--    app:showAsAction="ifRoom" />-->
+    <item
+        android:id="@+id/containers_menu_import"
+        android:title="@string/import_container"
+        android:icon="@drawable/icon_action_bar_import"
+        app:showAsAction="ifRoom" />
 
     <item
         android:icon="@drawable/icon_action_bar_add"

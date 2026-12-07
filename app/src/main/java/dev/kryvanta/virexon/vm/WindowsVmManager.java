@@ -27,6 +27,8 @@ import dev.kryvanta.virexon.privilege.ShellProcessRunner;
  */
 public final class WindowsVmManager {
 
+    private static final Object VM_DIR_LOCK = new Object();
+
     private final Context context;
     private final File vmsRootDir;
 
@@ -40,27 +42,30 @@ public final class WindowsVmManager {
     }
 
     public List<WindowsVmConfig> listVms() {
-        if (!vmsRootDir.isDirectory()) {
-            return Collections.emptyList();
-        }
-        File[] dirs = vmsRootDir.listFiles(File::isDirectory);
-        if (dirs == null || dirs.length == 0) {
-            return Collections.emptyList();
-        }
-        List<WindowsVmConfig> list = new ArrayList<>();
-        for (File dir : dirs) {
-            File cfgFile = new File(dir, "vm.json");
-            if (cfgFile.isFile()) {
-                try {
-                    String raw = new String(Files.readAllBytes(cfgFile.toPath()), StandardCharsets.UTF_8);
-                    list.add(WindowsVmConfig.fromJson(new JSONObject(raw)));
-                } catch (Exception ignored) {
-                    // Skip malformed entries safely
+        synchronized (VM_DIR_LOCK) {
+            pruneOrphanVmDirs();
+            if (!vmsRootDir.isDirectory()) {
+                return Collections.emptyList();
+            }
+            File[] dirs = vmsRootDir.listFiles(File::isDirectory);
+            if (dirs == null || dirs.length == 0) {
+                return Collections.emptyList();
+            }
+            List<WindowsVmConfig> list = new ArrayList<>();
+            for (File dir : dirs) {
+                File cfgFile = new File(dir, "vm.json");
+                if (cfgFile.isFile()) {
+                    try {
+                        String raw = new String(Files.readAllBytes(cfgFile.toPath()), StandardCharsets.UTF_8);
+                        list.add(WindowsVmConfig.fromJson(new JSONObject(raw)));
+                    } catch (Exception ignored) {
+                        // Skip malformed entries safely
+                    }
                 }
             }
+            list.sort(Comparator.comparing(vm -> vm.id));
+            return list;
         }
-        list.sort(Comparator.comparing(vm -> vm.id));
-        return list;
     }
 
     public WindowsVmConfig loadVm(String id) {
@@ -91,40 +96,59 @@ public final class WindowsVmManager {
         if (!vmsRootDir.exists() && !vmsRootDir.mkdirs()) {
             throw new IOException("Cannot create VM storage root");
         }
-        String id = nextVmId();
-        File vmDir = getVmDir(id);
-        if (!vmDir.mkdirs()) {
-            throw new IOException("Cannot create VM directory: " + vmDir);
+        if (vmsRootDir.getUsableSpace() < 256L * 1024L * 1024L) {
+            throw new IOException("Insufficient storage: need at least 256 MB free");
+        }
+        final String id;
+        final File vmDir;
+        final File creatingMarker;
+        synchronized (VM_DIR_LOCK) {
+            id = nextVmId();
+            vmDir = getVmDir(id);
+            if (!vmDir.mkdirs()) {
+                throw new IOException("Cannot create VM directory: " + vmDir);
+            }
+            creatingMarker = new File(vmDir, ".creating");
+            try {
+                creatingMarker.createNewFile();
+            } catch (IOException ignored) {
+            }
         }
 
-        WindowsVmConfig cfg = new WindowsVmConfig(id);
-        cfg.name = (name == null || name.trim().isEmpty()) ? ("Windows-ARM-" + id) : name.trim();
-        cfg.osPreset = osPreset != null ? osPreset : WindowsVmConfig.PRESET_WIN11_ARM64;
-        cfg.ramMb = Math.max(1024, ramMb);
-        cfg.cpuCores = Math.max(1, Math.min(8, cpuCores));
-        cfg.diskSizeGb = Math.max(4, diskSizeGb);
-        cfg.isoPath = isoPath != null ? isoPath.trim() : "";
-        cfg.secondaryIsoPath = secondaryIsoPath != null ? secondaryIsoPath.trim() : "";
-        cfg.accelPreference = accelPreference != null
-                ? accelPreference
-                : VirexonVirtualizationProbe.AccelPreference.AUTO;
-        cfg.enableNetwork = enableNetwork;
-        cfg.vncPort = 5900;
+        try {
+            WindowsVmConfig cfg = new WindowsVmConfig(id);
+            cfg.name = (name == null || name.trim().isEmpty()) ? ("Windows-ARM-" + id) : name.trim();
+            cfg.osPreset = osPreset != null ? osPreset : WindowsVmConfig.PRESET_WIN11_ARM64;
+            cfg.ramMb = Math.max(1024, ramMb);
+            cfg.cpuCores = Math.max(1, Math.min(8, cpuCores));
+            cfg.diskSizeGb = Math.max(4, diskSizeGb);
+            cfg.isoPath = isoPath != null ? isoPath.trim() : "";
+            cfg.secondaryIsoPath = secondaryIsoPath != null ? secondaryIsoPath.trim() : "";
+            cfg.accelPreference = accelPreference != null
+                    ? accelPreference
+                    : VirexonVirtualizationProbe.AccelPreference.AUTO;
+            cfg.enableNetwork = enableNetwork;
+            cfg.vncPort = 5900;
 
-        File diskFile = new File(vmDir, "disk.qcow2");
-        cfg.diskPath = diskFile.getAbsolutePath();
-        if (callback != null) {
-            callback.onProgress("Creating sparse " + cfg.diskSizeGb + " GB qcow2 disk...");
+            File diskFile = new File(vmDir, "disk.qcow2");
+            cfg.diskPath = diskFile.getAbsolutePath();
+            if (callback != null) {
+                callback.onProgress("Creating sparse " + cfg.diskSizeGb + " GB qcow2 disk...");
+            }
+            createSparseQcow2Disk(diskFile, cfg.diskSizeGb);
+
+            File varsFile = new File(vmDir, "edk2-vars.fd");
+            cfg.varsPath = varsFile.getAbsolutePath();
+            prepareVarsFile(varsFile);
+
+            saveVm(cfg);
+            return cfg;
+        } catch (Exception e) {
+            QemuRuntimeInstaller.deleteTreeNoFollow(vmDir);
+            throw e;
+        } finally {
+            creatingMarker.delete();
         }
-        createSparseQcow2Disk(diskFile, cfg.diskSizeGb);
-
-        File varsFile = new File(vmDir, "edk2-vars.fd");
-        cfg.varsPath = varsFile.getAbsolutePath();
-        prepareVarsFile(varsFile);
-
-        ensureAutounattendIso(cfg);
-        saveVm(cfg);
-        return cfg;
     }
 
     public File ensureAutounattendIso(WindowsVmConfig cfg) throws IOException {
@@ -179,7 +203,94 @@ public final class WindowsVmManager {
     }
 
     public void deleteVm(String id) {
-        QemuRuntimeInstaller.deleteTreeNoFollow(getVmDir(id));
+        synchronized (VM_DIR_LOCK) {
+            QemuRuntimeInstaller.deleteTreeNoFollow(getVmDir(id));
+        }
+    }
+
+    /**
+     * Clones an existing VM (config, virtual disk if local, and UEFI vars) into a new vm-* slot.
+     */
+    public WindowsVmConfig cloneVm(WindowsVmConfig source, String newName) throws Exception {
+        if (source == null) {
+            throw new IllegalArgumentException("Source VM is null");
+        }
+        if (!vmsRootDir.exists() && !vmsRootDir.mkdirs()) {
+            throw new IOException("Cannot create VM storage root");
+        }
+        File srcDisk = (source.diskPath != null && !source.diskPath.trim().isEmpty())
+                ? new File(source.diskPath.trim())
+                : null;
+        long neededBytes = 128L * 1024L * 1024L;
+        if (srcDisk != null && srcDisk.isFile()) {
+            neededBytes += srcDisk.length();
+        }
+        if (vmsRootDir.getUsableSpace() < neededBytes) {
+            throw new IOException("Insufficient free space to clone VM");
+        }
+
+        final String id;
+        final File dstDir;
+        final File creatingMarker;
+        synchronized (VM_DIR_LOCK) {
+            id = nextVmId();
+            dstDir = getVmDir(id);
+            if (!dstDir.mkdirs()) {
+                throw new IOException("Cannot create clone directory: " + dstDir);
+            }
+            creatingMarker = new File(dstDir, ".creating");
+            try {
+                creatingMarker.createNewFile();
+            } catch (IOException ignored) {
+            }
+        }
+        try {
+            WindowsVmConfig cloned = new WindowsVmConfig(id);
+            cloned.name = (newName != null && !newName.trim().isEmpty())
+                    ? newName.trim()
+                    : (source.name + " (Copy)");
+            cloned.osPreset = source.osPreset;
+            cloned.ramMb = source.ramMb;
+            cloned.cpuCores = source.cpuCores;
+            cloned.diskSizeGb = source.diskSizeGb;
+            cloned.isoPath = source.isoPath;
+            cloned.secondaryIsoPath = "";
+            cloned.accelPreference = source.accelPreference;
+            cloned.enableNetwork = source.enableNetwork;
+            cloned.enableAudio = source.enableAudio;
+            cloned.enableVirtioGpu = source.enableVirtioGpu;
+            cloned.autoBypassWin11Checks = source.autoBypassWin11Checks;
+            cloned.sharedFolderPath = source.sharedFolderPath;
+            cloned.extraQemuArgs = source.extraQemuArgs;
+            cloned.vncPort = source.vncPort;
+
+            if (srcDisk != null && srcDisk.isFile()) {
+                File dstDisk = new File(dstDir, srcDisk.getName());
+                QemuRuntimeInstaller.copyFile(srcDisk, dstDisk);
+                cloned.diskPath = dstDisk.getAbsolutePath();
+            } else {
+                cloned.diskPath = source.diskPath;
+            }
+
+            File srcVars = (source.varsPath != null && !source.varsPath.trim().isEmpty())
+                    ? new File(source.varsPath.trim())
+                    : null;
+            File dstVars = new File(dstDir, "edk2-vars.fd");
+            if (srcVars != null && srcVars.isFile()) {
+                QemuRuntimeInstaller.copyFile(srcVars, dstVars);
+            } else {
+                prepareVarsFile(dstVars);
+            }
+            cloned.varsPath = dstVars.getAbsolutePath();
+
+            saveVm(cloned);
+            return cloned;
+        } catch (Exception e) {
+            QemuRuntimeInstaller.deleteTreeNoFollow(dstDir);
+            throw e;
+        } finally {
+            creatingMarker.delete();
+        }
     }
 
     public List<VmSnapshot> listSnapshots(WindowsVmConfig cfg) throws Exception {
@@ -348,6 +459,81 @@ public final class WindowsVmManager {
         File disk = requireQcow2Disk(cfg);
         runQemuImgWithTimeout(20_000L, "resize", disk.getAbsolutePath(), newDiskSizeGb + "G");
         cfg.diskSizeGb = newDiskSizeGb;
+    }
+
+    /**
+     * Reclaims sparse free blocks inside a qcow2 image via atomic qemu-img convert.
+     */
+    public long compactQcow2Disk(WindowsVmConfig cfg) throws Exception {
+        File disk = requireQcow2Disk(cfg);
+        long beforeBytes = disk.length();
+        File parent = disk.getParentFile();
+        if (parent != null && parent.getUsableSpace() < beforeBytes + (128L * 1024L * 1024L)) {
+            throw new IOException("Insufficient free space to compact disk safely");
+        }
+        File compactFile = new File(parent, disk.getName() + ".compact.tmp");
+        File backupFile = new File(parent, disk.getName() + ".compact.bak");
+        if (compactFile.exists()) compactFile.delete();
+        if (backupFile.exists()) backupFile.delete();
+        try {
+            runQemuImgWithTimeout(180_000L, "convert", "-O", "qcow2",
+                    disk.getAbsolutePath(), compactFile.getAbsolutePath());
+            if (!compactFile.isFile() || compactFile.length() == 0L) {
+                throw new IOException("qemu-img convert produced empty output");
+            }
+            if (!disk.renameTo(backupFile)) {
+                throw new IOException("Failed to stage original disk for replacement");
+            }
+            if (!compactFile.renameTo(disk)) {
+                backupFile.renameTo(disk);
+                throw new IOException("Failed to activate compacted disk");
+            }
+            backupFile.delete();
+            long afterBytes = disk.length();
+            return Math.max(0L, beforeBytes - afterBytes);
+        } finally {
+            if (compactFile.exists()) {
+                compactFile.delete();
+            }
+        }
+    }
+
+    /**
+     * Removes empty or broken orphan vm-* directories that have neither vm.json nor virtual disk files.
+     */
+    public int pruneOrphanVmDirs() {
+        synchronized (VM_DIR_LOCK) {
+            if (!vmsRootDir.isDirectory()) return 0;
+            File[] dirs = vmsRootDir.listFiles(File::isDirectory);
+            if (dirs == null || dirs.length == 0) return 0;
+            int removed = 0;
+            for (File dir : dirs) {
+                if (!dir.getName().startsWith("vm-")) continue;
+                if (new File(dir, ".creating").exists()) continue;
+                if (new File(dir, "vm.json").isFile()) continue;
+                if (containsDiskImage(dir)) continue;
+                QemuRuntimeInstaller.deleteTreeNoFollow(dir);
+                if (!dir.exists()) {
+                    removed++;
+                }
+            }
+            return removed;
+        }
+    }
+
+    private static boolean containsDiskImage(File dir) {
+        File[] entries = dir.listFiles();
+        if (entries == null) return false;
+        for (File f : entries) {
+            if (f.isFile()) {
+                String lower = f.getName().toLowerCase(Locale.US);
+                if (lower.endsWith(".qcow2") || lower.endsWith(".vhdx") || lower.endsWith(".vhd")
+                        || lower.endsWith(".img") || lower.endsWith(".raw")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String nextVmId() {
