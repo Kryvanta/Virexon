@@ -822,4 +822,20 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="vm_kvm_ready">/dev/kvm: Sẵn sàng</string>
     <string name="vm_kvm_gunyah">/dev/kvm: Không (/dev/gunyah)</string>
     <string name="vm_kvm_unavailable">/dev/kvm: Không</string>
+    <string name="nav_tab_vm">Windows</string>
+    <string name="nav_tab_containers">Containers</string>
+    <string name="nav_tab_library">Thư viện</string>
+    <string name="nav_tab_tools">Hệ thống</string>
+    <string name="tools_section_controls">Cấu hình &amp; Điều khiển</string>
+    <string name="tools_section_runtime">Runtime &amp; Đồ họa</string>
+    <string name="tools_section_data">Dữ liệu &amp; Chẩn đoán</string>
+    <string name="vm_display_out_short">Màn ngoài</string>
+    <string name="vm_external_launch_direct">Mở trực tiếp trên màn hình ngoài</string>
+    <string name="vm_external_failed">Lỗi xuất màn hình ngoài: %1$s</string>
+    <string name="vm_external_none_title">Chưa phát hiện màn hình ngoài</string>
+    <string name="vm_external_none_hint">Cắm cáp USB-C HDMI/DP (nếu máy hỗ trợ) hoặc bật trình chiếu không dây. Máy không hỗ trợ xuất dây vẫn dùng được Laptop Mode qua Wi-Fi hoặc USB ADB.</string>
+    <string name="vm_external_ready_hint">Màn hình ngoài đã sẵn sàng. Bấm vào menu máy ảo hoặc nút Màn ngoài trong HUD để xuất hình.</string>
+    <string name="vm_external_status_connected">Màn ngoài: %1$s</string>
+    <string name="vm_external_status_disconnected">Màn ngoài: Chưa nối</string>
+    <string name="launch_on_external_display">Chạy trên màn hình ngoài</string>
 </resources>

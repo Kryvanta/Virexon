@@ -290,7 +290,7 @@ public final class VirexonPrivilegeManager {
         return res.exitCode == 0;
     }
 
-    private static ShellProcessRunner.Result execPrivileged(String command) {
+    public static ShellProcessRunner.Result execPrivileged(String command) {
         if (isRootGranted()) {
             return ShellProcessRunner.runSu(command, CMD_TIMEOUT_MS, "virexon-su");
         }

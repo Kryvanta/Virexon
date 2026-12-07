@@ -67,6 +67,23 @@
             android:textColor="@color/monolith_accent_bright"
             android:textSize="12sp" />
 
+        <TextView
+            android:id="@+id/TVVmExternalDisplay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/monolith_pill_neutral"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="4dp"
+            android:text="@string/vm_external_status_disconnected"
+            android:textColor="@color/monolith_text_muted"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <LinearLayout
             android:id="@+id/LLVmPrivilegeActions"
             android:layout_width="match_parent"

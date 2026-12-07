@@ -12,11 +12,13 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Log;
+import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -71,6 +73,7 @@ import java.util.concurrent.RejectedExecutionException;
 import dev.kryvanta.virexon.ShaderCacheManager;
 import dev.kryvanta.virexon.VirexonPerfProfile;
 import dev.kryvanta.virexon.VirexonTelemetry;
+import dev.kryvanta.virexon.display.ExternalDisplayHelper;
 
 public class ContainersFragment extends Fragment {
     private static final int REQUEST_CODE_IMPORT_CONTAINER = 1070;
@@ -78,8 +81,10 @@ public class ContainersFragment extends Fragment {
     private TextView emptyTextView;
     private View emptyStateView;
     private TextView tvContainerTelemetry;
+    private TextView tvContainerExternalDisplay;
     private TextView btContainerPerfProfile;
     private TextView btContainerClearShaders;
+    private DisplayManager.DisplayListener displayListener;
     private ContainerManager manager;
     private PreloaderDialog preloaderDialog;
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
@@ -121,6 +126,7 @@ public class ContainersFragment extends Fragment {
         TextView tvGpuBadge = rootView.findViewById(R.id.TVHardwareGpuBadge);
         TextView tvSpecs = rootView.findViewById(R.id.TVHardwareSpecs);
         tvContainerTelemetry = rootView.findViewById(R.id.TVContainerTelemetry);
+        tvContainerExternalDisplay = rootView.findViewById(R.id.TVContainerExternalDisplay);
         btContainerPerfProfile = rootView.findViewById(R.id.BTContainerPerfProfile);
         btContainerClearShaders = rootView.findViewById(R.id.BTContainerClearShaders);
         if (tvModel != null) tvModel.setText(hw.deviceModel);
@@ -166,16 +172,43 @@ public class ContainersFragment extends Fragment {
 
 
     @Override
+    public void onStart() {
+        super.onStart();
+        Context ctx = getContext();
+        if (ctx != null && displayListener == null) {
+            displayListener = ExternalDisplayHelper.registerListener(ctx, () -> {
+                Activity act = getActivity();
+                if (act != null && isAdded()) {
+                    act.runOnUiThread(this::refreshExternalDisplayPill);
+                }
+            });
+        }
+        refreshExternalDisplayPill();
+    }
+
+    @Override
+    public void onStop() {
+        Context ctx = getContext();
+        if (ctx != null && displayListener != null) {
+            ExternalDisplayHelper.unregisterListener(ctx, displayListener);
+            displayListener = null;
+        }
+        super.onStop();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         // re-create the menu so the icon always matches current favorite
         requireActivity().invalidateOptionsMenu();
         refreshContainerDashboard();
+        refreshExternalDisplayPill();
     }
 
     @Override
     public void onDestroyView() {
         tvContainerTelemetry = null;
+        tvContainerExternalDisplay = null;
         btContainerPerfProfile = null;
         btContainerClearShaders = null;
         super.onDestroyView();
@@ -185,6 +218,20 @@ public class ContainersFragment extends Fragment {
     public void onDestroy() {
         bgExecutor.shutdownNow();
         super.onDestroy();
+    }
+
+    private void refreshExternalDisplayPill() {
+        Context ctx = getContext();
+        if (tvContainerExternalDisplay == null || ctx == null) return;
+        Display ext = ExternalDisplayHelper.findAnyExternalDisplay(ctx);
+        if (ext != null) {
+            Display.Mode mode = ext.getMode();
+            String res = mode != null ? (mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight()) : ext.getName();
+            tvContainerExternalDisplay.setText(getString(R.string.vm_external_status_connected, res));
+            tvContainerExternalDisplay.setVisibility(View.VISIBLE);
+        } else {
+            tvContainerExternalDisplay.setVisibility(View.GONE);
+        }
     }
 
     private void refreshContainerDashboard() {
@@ -770,6 +817,10 @@ public class ContainersFragment extends Fragment {
                     .show();
         }
         private void proceedWithLaunch(Container container) {
+            proceedWithLaunch(container, null);
+        }
+
+        private void proceedWithLaunch(Container container, @Nullable Display externalDisplay) {
             final Context context = getContext();
 
             File box64File = new File(context.getFilesDir(), "imagefs/usr/bin/box64");
@@ -781,7 +832,14 @@ public class ContainersFragment extends Fragment {
             if (!XrActivity.isEnabled(getContext())) {
                 Intent intent = new Intent(context, XServerDisplayActivity.class);
                 intent.putExtra("container_id", container.id);
-                requireActivity().startActivity(intent);
+                if (externalDisplay != null) {
+                    ExternalDisplayHelper.launchActivityOnDisplayWithFallback(context, intent, externalDisplay.getDisplayId(), () -> {
+                        showToast(getString(R.string.vm_external_failed, "Fallback to local display"));
+                        requireActivity().startActivity(intent);
+                    });
+                } else {
+                    requireActivity().startActivity(intent);
+                }
             } else {
                 XrActivity.openIntent(getActivity(), container.id, null);
             }
@@ -791,9 +849,18 @@ public class ContainersFragment extends Fragment {
             final Context context = getContext();
             PopupMenu listItemMenu = new PopupMenu(context, anchorView);
             listItemMenu.inflate(R.menu.container_popup_menu);
+            final Display extDisplay = ExternalDisplayHelper.findAnyExternalDisplay(context);
+            final int menuIdExternalDisplay = 9901;
+            if (extDisplay != null) {
+                listItemMenu.getMenu().add(0, menuIdExternalDisplay, 0, R.string.launch_on_external_display);
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) listItemMenu.setForceShowIcon(true);
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
+                if (menuItem.getItemId() == menuIdExternalDisplay && extDisplay != null) {
+                    proceedWithLaunch(container, extDisplay);
+                    return true;
+                }
                 switch (menuItem.getItemId()) {
                     case R.id.container_edit:
                         FragmentManager fragmentManager = getParentFragmentManager();

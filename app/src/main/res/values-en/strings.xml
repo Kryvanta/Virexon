@@ -829,4 +829,20 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="vm_kvm_ready">/dev/kvm: Ready</string>
     <string name="vm_kvm_gunyah">/dev/kvm: Unavailable (/dev/gunyah)</string>
     <string name="vm_kvm_unavailable">/dev/kvm: Unavailable</string>
+    <string name="nav_tab_vm">Windows</string>
+    <string name="nav_tab_containers">Containers</string>
+    <string name="nav_tab_library">Library</string>
+    <string name="nav_tab_tools">System</string>
+    <string name="tools_section_controls">Configuration &amp; Input</string>
+    <string name="tools_section_runtime">Runtime &amp; Graphics</string>
+    <string name="tools_section_data">Data &amp; Diagnostics</string>
+    <string name="vm_display_out_short">Display</string>
+    <string name="vm_external_launch_direct">Move VM directly to external display</string>
+    <string name="vm_external_failed">External display error: %1$s</string>
+    <string name="vm_external_none_title">No external display detected</string>
+    <string name="vm_external_none_hint">Connect a USB-C HDMI/DP monitor or Wireless Display. Devices without USB-C DP Alt Mode can still use Laptop Mode over Wi-Fi or USB ADB.</string>
+    <string name="vm_external_ready_hint">External monitor ready. Use the VM menu or the HUD Display button to output fullscreen.</string>
+    <string name="vm_external_status_connected">External: %1$s</string>
+    <string name="vm_external_status_disconnected">External: Not connected</string>
+    <string name="launch_on_external_display">Launch on external display</string>
 </resources>

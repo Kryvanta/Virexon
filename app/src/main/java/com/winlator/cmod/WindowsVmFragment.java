@@ -7,8 +7,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -48,6 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.kryvanta.virexon.VirexonDiagnostics;
 import dev.kryvanta.virexon.VirexonHardwareProbe;
+import dev.kryvanta.virexon.display.ExternalDisplayHelper;
 import dev.kryvanta.virexon.privilege.VirexonPrivilegeManager;
 import dev.kryvanta.virexon.vm.QemuProcessRunner;
 import dev.kryvanta.virexon.vm.VirexonVirtualizationProbe;
@@ -68,10 +71,12 @@ public class WindowsVmFragment extends Fragment {
     private TextView tvAccelBadge;
     private TextView tvVirtDetails;
     private TextView tvPrivilegeStatus;
+    private TextView tvExternalDisplay;
     private View llPrivilegeActions;
     private View btGrantShizuku;
     private View btDisablePhantom;
     private EditText activeIsoEditText;
+    private DisplayManager.DisplayListener displayListener;
 
     private WindowsVmManager vmManager;
     private PreloaderDialog preloaderDialog;
@@ -118,12 +123,17 @@ public class WindowsVmFragment extends Fragment {
         tvAccelBadge = root.findViewById(R.id.TVVmAccelBadge);
         tvVirtDetails = root.findViewById(R.id.TVVmVirtDetails);
         tvPrivilegeStatus = root.findViewById(R.id.TVVmPrivilegeStatus);
+        tvExternalDisplay = root.findViewById(R.id.TVVmExternalDisplay);
         llPrivilegeActions = root.findViewById(R.id.LLVmPrivilegeActions);
         btGrantShizuku = root.findViewById(R.id.BTVmGrantShizuku);
         btDisablePhantom = root.findViewById(R.id.BTVmDisablePhantom);
         recyclerView = root.findViewById(R.id.RVWindowsVms);
         emptyStateView = root.findViewById(R.id.LLVmEmptyState);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+
+        if (tvExternalDisplay != null) {
+            tvExternalDisplay.setOnClickListener(v -> showExternalDisplayInfoDialog());
+        }
 
         if (btGrantShizuku != null) {
             btGrantShizuku.setOnClickListener(v -> VirexonPrivilegeManager.requestShizukuPermission());
@@ -173,6 +183,34 @@ public class WindowsVmFragment extends Fragment {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        Context ctx = getContext();
+        if (ctx != null && displayListener == null) {
+            displayListener = ExternalDisplayHelper.registerListener(ctx, () -> runOnActiveUiThread(this::refreshExternalDisplayStatus));
+        }
+        refreshExternalDisplayStatus();
+    }
+
+    @Override
+    public void onStop() {
+        Context ctx = getContext();
+        if (ctx != null && displayListener != null) {
+            ExternalDisplayHelper.unregisterListener(ctx, displayListener);
+            displayListener = null;
+        }
+        super.onStop();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshHardwareProbe();
+        refreshExternalDisplayStatus();
+        loadVmList();
+    }
+
+    @Override
     public void onDestroyView() {
         VirexonPrivilegeManager.setOnPrivilegeChangedListener(null);
         activeIsoEditText = null;
@@ -182,6 +220,7 @@ public class WindowsVmFragment extends Fragment {
         tvAccelBadge = null;
         tvVirtDetails = null;
         tvPrivilegeStatus = null;
+        tvExternalDisplay = null;
         llPrivilegeActions = null;
         btGrantShizuku = null;
         btDisablePhantom = null;
@@ -225,16 +264,29 @@ public class WindowsVmFragment extends Fragment {
             runOnActiveUiThread(() -> {
                 bindProbeResult(probe);
                 bindPrivilegeSnapshot(priv);
+                loadVmList();
             });
         });
     }
 
     private void bindPrivilegeSnapshot(VirexonPrivilegeManager.PrivilegeSnapshot priv) {
+        Context ctx = getContext();
         if (tvPrivilegeStatus != null) {
             tvPrivilegeStatus.setText(getString(R.string.vm_privilege_line, priv.tier.label, priv.phantomDetail));
+            if (ctx != null) {
+                int colorRes;
+                if (priv.phantomDisabled) {
+                    colorRes = R.color.monolith_success;
+                } else if (priv.tier != VirexonPrivilegeManager.Tier.NONE) {
+                    colorRes = R.color.monolith_warn;
+                } else {
+                    colorRes = R.color.monolith_text_muted;
+                }
+                tvPrivilegeStatus.setTextColor(ctx.getColor(colorRes));
+            }
         }
         boolean showGrant = priv.shizukuRunning && !priv.shizukuGranted;
-        boolean showDisable = priv.tier != VirexonPrivilegeManager.Tier.NONE;
+        boolean showDisable = priv.tier != VirexonPrivilegeManager.Tier.NONE && !priv.phantomDisabled;
         if (btGrantShizuku != null) {
             btGrantShizuku.setVisibility(showGrant ? View.VISIBLE : View.GONE);
         }
@@ -538,7 +590,42 @@ public class WindowsVmFragment extends Fragment {
         dialog.show();
     }
 
+    private void refreshExternalDisplayStatus() {
+        Context ctx = getContext();
+        if (tvExternalDisplay == null || ctx == null) return;
+        Display ext = ExternalDisplayHelper.findAnyExternalDisplay(ctx);
+        if (ext != null) {
+            Display.Mode mode = ext.getMode();
+            String res = mode != null ? (mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight()) : ext.getName();
+            tvExternalDisplay.setText(getString(R.string.vm_external_status_connected, res));
+            tvExternalDisplay.setBackgroundResource(R.drawable.monolith_pill_ready);
+            tvExternalDisplay.setTextColor(ctx.getColor(R.color.monolith_success));
+        } else {
+            tvExternalDisplay.setText(R.string.vm_external_status_disconnected);
+            tvExternalDisplay.setBackgroundResource(R.drawable.monolith_pill_neutral);
+            tvExternalDisplay.setTextColor(ctx.getColor(R.color.monolith_text_muted));
+        }
+    }
+
+    private void showExternalDisplayInfoDialog() {
+        Context ctx = requireContext();
+        Display ext = ExternalDisplayHelper.findAnyExternalDisplay(ctx);
+        String title = ext != null ? ExternalDisplayHelper.describeDisplay(ext) : getString(R.string.vm_external_none_title);
+        String msg = ext != null
+                ? getString(R.string.vm_external_ready_hint)
+                : getString(R.string.vm_external_none_hint);
+        new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setMessage(msg)
+                .setPositiveButton(R.string.ok, null)
+                .show();
+    }
+
     private void launchVm(WindowsVmConfig vm) {
+        launchVmInternal(vm, null);
+    }
+
+    private void launchVmInternal(WindowsVmConfig vm, @Nullable Display externalDisplay) {
         boolean hasIso = vm.isoPath != null && !vm.isoPath.trim().isEmpty();
         File disk = vm.diskPath != null && !vm.diskPath.isEmpty() ? new File(vm.diskPath) : null;
         boolean hasPopulatedDisk = disk != null && disk.isFile() && disk.length() >= (2L * 1024L * 1024L);
@@ -547,23 +634,38 @@ public class WindowsVmFragment extends Fragment {
         }
         Intent intent = new Intent(requireContext(), VirexonVmDisplayActivity.class);
         intent.putExtra(VirexonVmDisplayActivity.EXTRA_VM_ID, vm.id);
-        startActivity(intent);
+        if (externalDisplay != null) {
+            Context ctx = requireContext();
+            ExternalDisplayHelper.launchActivityOnDisplayWithFallback(ctx, intent, externalDisplay.getDisplayId(), () -> {
+                Toast.makeText(ctx, getString(R.string.vm_external_failed, "Fallback to local display"), Toast.LENGTH_LONG).show();
+                startActivity(intent);
+            });
+        } else {
+            startActivity(intent);
+        }
     }
 
     private void showVmMenu(View anchor, WindowsVmConfig vm) {
         PopupMenu popup = new PopupMenu(requireContext(), anchor);
-        popup.getMenu().add(0, 1, 0, getString(R.string.edit));
-        popup.getMenu().add(0, 4, 1, getString(R.string.vm_snapshots));
-        if (vm.diskPath != null && vm.diskPath.toLowerCase(java.util.Locale.US).endsWith(".qcow2")) {
-            popup.getMenu().add(0, 5, 2, getString(R.string.vm_compact_disk));
+        final Display extDisplay = ExternalDisplayHelper.findAnyExternalDisplay(requireContext());
+        if (extDisplay != null) {
+            popup.getMenu().add(0, 9, 0, getString(R.string.launch_on_external_display));
         }
-        popup.getMenu().add(0, 7, 3, getString(R.string.vm_clone));
-        popup.getMenu().add(0, 8, 4, getString(R.string.vm_download_virtio));
-        popup.getMenu().add(0, 2, 5, getString(R.string.vm_view_qemu_log));
-        popup.getMenu().add(0, 6, 6, getString(R.string.vm_diagnostics));
-        popup.getMenu().add(0, 3, 7, getString(R.string.remove));
+        popup.getMenu().add(0, 1, 1, getString(R.string.edit));
+        popup.getMenu().add(0, 4, 2, getString(R.string.vm_snapshots));
+        if (vm.diskPath != null && vm.diskPath.toLowerCase(java.util.Locale.US).endsWith(".qcow2")) {
+            popup.getMenu().add(0, 5, 3, getString(R.string.vm_compact_disk));
+        }
+        popup.getMenu().add(0, 7, 4, getString(R.string.vm_clone));
+        popup.getMenu().add(0, 8, 5, getString(R.string.vm_download_virtio));
+        popup.getMenu().add(0, 2, 6, getString(R.string.vm_view_qemu_log));
+        popup.getMenu().add(0, 6, 7, getString(R.string.vm_diagnostics));
+        popup.getMenu().add(0, 3, 8, getString(R.string.remove));
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
+                case 9:
+                    launchVmInternal(vm, extDisplay);
+                    return true;
                 case 1:
                     showCreateOrEditDialog(vm);
                     return true;

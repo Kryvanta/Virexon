@@ -52,111 +52,133 @@
     </LinearLayout>
 
     <!-- Floating Pure-Dark Quick Control Bar -->
-    <LinearLayout
-        android:id="@+id/LLVmQuickBar"
+    <HorizontalScrollView
         android:layout_width="wrap_content"
-        android:layout_height="40dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
         android:layout_marginTop="8dp"
-        android:background="@drawable/monolith_card_bg"
-        android:elevation="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        android:scrollbars="none">
 
-        <TextView
-            android:id="@+id/TVVmAccelStatus"
+        <LinearLayout
+            android:id="@+id/LLVmQuickBar"
             android:layout_width="wrap_content"
-            android:layout_height="26dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/monolith_pill_ready"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="QEMU"
-            android:textColor="@color/monolith_success"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_height="40dp"
+            android:background="@drawable/monolith_card_bg"
+            android:elevation="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
 
-        <TextView
-            android:id="@+id/BTVmKeyboard"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/monolith_item_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/keyboard"
-            android:textColor="@color/monolith_text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/TVVmAccelStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_pill_ready"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="QEMU"
+                android:textColor="@color/monolith_success"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/BTVmTouchMode"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/monolith_item_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/quick_touchpad"
-            android:textColor="@color/monolith_accent_bright"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/BTVmKeyboard"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_item_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/keyboard"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/BTVmKeys"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/monolith_item_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/vm_special_keys"
-            android:textColor="@color/monolith_text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/BTVmTouchMode"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_item_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/quick_touchpad"
+                android:textColor="@color/monolith_accent_bright"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/BTVmHideBar"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/monolith_item_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/quick_hide"
-            android:textColor="@color/monolith_text_muted"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/BTVmDisplayOut"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_item_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/vm_display_out_short"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/BTVmStop"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:background="@drawable/monolith_primary_btn_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/vm_stop_short"
-            android:textColor="@color/monolith_text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/BTVmKeys"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_item_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/vm_special_keys"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/BTVmHideBar"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/monolith_item_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/quick_hide"
+                android:textColor="@color/monolith_text_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/BTVmStop"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:background="@drawable/monolith_primary_btn_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/vm_stop_short"
+                android:textColor="@color/monolith_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <TextView
         android:id="@+id/BTVmShowBar"

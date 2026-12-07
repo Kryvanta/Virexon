@@ -15,12 +15,11 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.text.Html;
-import android.text.SpannableString;
 import android.text.method.LinkMovementMethod;
-import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.IntRange;
@@ -30,16 +29,12 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.PreferenceManager;
 
-import com.google.android.material.navigation.NavigationView;
 import com.winlator.cmod.R;
 import com.winlator.cmod.contentdialog.ContentDialog;
-import com.winlator.cmod.contentdialog.ControllerAssignmentDialog;
 import com.winlator.cmod.contentdialog.SaveEditDialog;
 import com.winlator.cmod.contentdialog.SaveSettingsDialog;
 import com.winlator.cmod.contents.ContentProfile;
@@ -68,13 +63,28 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
+public class MainActivity extends AppCompatActivity {
     public static final @IntRange(from = 1, to = 19) byte CONTAINER_PATTERN_COMPRESSION_LEVEL = 9;
     public static final byte PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE = 1;
     public static final byte OPEN_FILE_REQUEST_CODE = 2;
     public static final byte EDIT_INPUT_CONTROLS_REQUEST_CODE = 3;
     public static final byte OPEN_DIRECTORY_REQUEST_CODE = 4;
-    private DrawerLayout drawerLayout;
+    private static final int TAB_TOOLS_ID = -1001;
+    private View bottomNav;
+    private View brandBadge;
+    private View navTabVm;
+    private View navTabContainers;
+    private View navTabShortcuts;
+    private View navTabTools;
+    private ImageView navIconVm;
+    private ImageView navIconContainers;
+    private ImageView navIconShortcuts;
+    private ImageView navIconTools;
+    private TextView navLabelVm;
+    private TextView navLabelContainers;
+    private TextView navLabelShortcuts;
+    private TextView navLabelTools;
+    private int activePrimaryTabId = R.id.main_menu_windows_vm;
     public final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
     private boolean editInputControls = false;
     private int selectedProfileId;
@@ -131,37 +141,28 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         setContentView(R.layout.main_activity);
 
-        drawerLayout = findViewById(R.id.DrawerLayout);
-        NavigationView navigationView = findViewById(R.id.NavigationView);
-        navigationView.setNavigationItemSelectedListener(this);
-        if (isDarkMode) {
-            navigationView.setBackgroundColor(getColor(R.color.monolith_surface));
-        }
-        View headerView = navigationView.getHeaderView(0);
-        if (headerView != null) {
-            TextView tvHeaderVersion = headerView.findViewById(R.id.TVHeaderVersion);
-            TextView tvHeaderDevice = headerView.findViewById(R.id.TVHeaderDevice);
-            if (tvHeaderVersion != null) {
-                tvHeaderVersion.setText("v" + BuildConfig.VERSION_NAME);
-            }
-            if (tvHeaderDevice != null) {
-                dev.kryvanta.virexon.VirexonHardwareProbe.HardwareSummary hw =
-                        dev.kryvanta.virexon.VirexonHardwareProbe.read(this);
-                tvHeaderDevice.setText(hw.deviceModel + " - " + hw.gpuStatus);
-            }
-        }
+        bottomNav = findViewById(R.id.LLBottomNav);
+        brandBadge = findViewById(R.id.FLBrandBadge);
+        navTabVm = findViewById(R.id.NavTabVm);
+        navTabContainers = findViewById(R.id.NavTabContainers);
+        navTabShortcuts = findViewById(R.id.NavTabShortcuts);
+        navTabTools = findViewById(R.id.NavTabTools);
+        navIconVm = findViewById(R.id.NavIconVm);
+        navIconContainers = findViewById(R.id.NavIconContainers);
+        navIconShortcuts = findViewById(R.id.NavIconShortcuts);
+        navIconTools = findViewById(R.id.NavIconTools);
+        navLabelVm = findViewById(R.id.NavLabelVm);
+        navLabelContainers = findViewById(R.id.NavLabelContainers);
+        navLabelShortcuts = findViewById(R.id.NavLabelShortcuts);
+        navLabelTools = findViewById(R.id.NavLabelTools);
+
+        navTabVm.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_windows_vm));
+        navTabContainers.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_containers));
+        navTabShortcuts.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_shortcuts));
+        navTabTools.setOnClickListener(v -> selectPrimaryTab(TAB_TOOLS_ID));
 
         setSupportActionBar(findViewById(R.id.Toolbar));
-        ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setDisplayHomeAsUpEnabled(true);
-            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
-        }
-
-        // Determine text color based on dark mode
-        int textColor = isDarkMode ? Color.WHITE : Color.BLACK;
-        setNavigationViewItemTextColor(navigationView, textColor);
-        
+        getSupportFragmentManager().addOnBackStackChangedListener(this::syncHeaderAndNavChrome);
 
         // Initialize SaveManager and ContainerManager
         saveManager = new SaveManager(this);
@@ -171,16 +172,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
-            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_back);
-            onNavigationItemSelected(navigationView.getMenu().findItem(R.id.main_menu_input_controls));
-            navigationView.setCheckedItem(R.id.main_menu_input_controls);
+            showRootFragment(new InputControlsFragment(selectedProfileId));
+            syncHeaderAndNavChrome();
         } else {
             int selectedMenuItemId = intent.getIntExtra("selected_menu_item_id", 0);
-            int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_containers;
-
-            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
-            onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
-            navigationView.setCheckedItem(menuItemId);
+            int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_windows_vm;
+            selectPrimaryTab(menuItemId);
 
             // onCreate(), replace the two blocks with this single block
             boolean waitingForPerms = requestAppPermissions();
@@ -443,16 +440,20 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
     @Override
     public void onBackPressed() {
-        FragmentManager fragmentManager = getSupportFragmentManager();
-        List<Fragment> fragments = fragmentManager.getFragments();
-        for (Fragment fragment : fragments) {
-            if (fragment instanceof ContainersFragment && fragment.isVisible()) {
-                finish();
-                return;
-            }
+        if (editInputControls) {
+            finish();
+            return;
         }
-
-        show(new ContainersFragment(), true);  // Pass `true` to trigger the reverse animation
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        if (fragmentManager.getBackStackEntryCount() > 0) {
+            fragmentManager.popBackStack();
+            return;
+        }
+        if (activePrimaryTabId != R.id.main_menu_windows_vm) {
+            selectPrimaryTab(R.id.main_menu_windows_vm);
+            return;
+        }
+        finish();
     }
 
     public void setOpenFileCallback(Callback<Uri> openFileCallback) {
@@ -479,11 +480,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     public boolean onOptionsItemSelected(MenuItem menuItem) {
         if (menuItem.getItemId() == android.R.id.home) {
-            // Toggle the drawer
-            if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
-                drawerLayout.closeDrawer(GravityCompat.START);
-            } else {
-                drawerLayout.openDrawer(GravityCompat.START);
+            if (editInputControls || getSupportFragmentManager().getBackStackEntryCount() > 0) {
+                onBackPressed();
             }
             return true;
         } else if (menuItem.getItemId() == R.id.saves_menu_add) {
@@ -517,79 +515,125 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         }
     }
 
-    public void toggleDrawer() {
-        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START);
-        } else {
-            drawerLayout.openDrawer(GravityCompat.START);
-        }
-    }
-
-    @Override
-    public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+    public void selectPrimaryTab(int menuItemId) {
         FragmentManager fragmentManager = getSupportFragmentManager();
         if (fragmentManager.getBackStackEntryCount() > 0) {
-            fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            fragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
         }
 
-        switch (item.getItemId()) {
-            case R.id.main_menu_shortcuts:
-                show(new ShortcutsFragment(), false);  // Forward animation
+        Fragment subFragment = null;
+        switch (menuItemId) {
+            case R.id.main_menu_windows_vm:
+                activePrimaryTabId = R.id.main_menu_windows_vm;
+                showRootFragment(new WindowsVmFragment());
                 break;
             case R.id.main_menu_containers:
-                show(new ContainersFragment(), false);  // Forward animation
+                activePrimaryTabId = R.id.main_menu_containers;
+                showRootFragment(new ContainersFragment());
                 break;
-            case R.id.main_menu_windows_vm:
-                show(new WindowsVmFragment(), false);
+            case R.id.main_menu_shortcuts:
+                activePrimaryTabId = R.id.main_menu_shortcuts;
+                showRootFragment(new ShortcutsFragment());
                 break;
-            case R.id.main_menu_input_controls:
-                show(new InputControlsFragment(selectedProfileId), false);  // Forward animation
-                break;
-            case R.id.main_menu_controller_assignment:
-                ControllerAssignmentDialog.show(this);
-                drawerLayout.closeDrawers();
-                break;
-            case R.id.main_menu_box_rc:
-                show(new Box86_64RCFragment(), false);  // Forward animation
-                break;
-            case R.id.main_menu_contents:
-                show(new ContentsFragment(), false);  // Forward animation
-                break;
-            case R.id.main_menu_adrenotools_gpu_drivers:
-                show(new AdrenotoolsFragment(), false);
-                break;
-            case R.id.main_menu_saves:
-                show(new SavesFragment(), false);  // Forward animation
+            case TAB_TOOLS_ID:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
                 break;
             case R.id.main_menu_settings:
-                show(new SettingsFragment(), false);  // Forward animation
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new SettingsFragment();
                 break;
-            case R.id.main_menu_about:
-                showAboutDialog();
+            case R.id.main_menu_input_controls:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new InputControlsFragment(selectedProfileId);
+                break;
+            case R.id.main_menu_box_rc:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new Box86_64RCFragment();
+                break;
+            case R.id.main_menu_contents:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new ContentsFragment();
+                break;
+            case R.id.main_menu_adrenotools_gpu_drivers:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new AdrenotoolsFragment();
+                break;
+            case R.id.main_menu_saves:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
+                subFragment = new SavesFragment();
+                break;
+            default:
+                activePrimaryTabId = TAB_TOOLS_ID;
+                showRootFragment(new VirexonToolsFragment());
                 break;
         }
-        return true;
-    }
-
-
-    private void show(Fragment fragment, boolean reverse) {
-        FragmentManager fragmentManager = getSupportFragmentManager();
-        if (reverse) {
-            fragmentManager.beginTransaction()
-                    .setCustomAnimations(R.anim.slide_in_down, R.anim.slide_out_up)  // Reverse animation
-                    .replace(R.id.FLFragmentContainer, fragment)
-                    .commit();
-        } else {
-            fragmentManager.beginTransaction()
-                    .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down)  // Forward animation
-                    .replace(R.id.FLFragmentContainer, fragment)
-                    .commit();
+        updateBottomNavSelection();
+        syncHeaderAndNavChrome();
+        if (subFragment != null) {
+            openSubFragment(subFragment);
         }
-
-        drawerLayout.closeDrawer(GravityCompat.START);
     }
 
-    private void showAboutDialog() {
+    public void openSubFragment(Fragment fragment) {
+        getSupportFragmentManager().beginTransaction()
+                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
+                .addToBackStack(null)
+                .replace(R.id.FLFragmentContainer, fragment)
+                .commit();
+    }
+
+    private void showRootFragment(Fragment fragment) {
+        getSupportFragmentManager().beginTransaction()
+                .setCustomAnimations(R.anim.fade_in, R.anim.fade_out)
+                .replace(R.id.FLFragmentContainer, fragment)
+                .commit();
+    }
+
+    private void syncHeaderAndNavChrome() {
+        boolean isSubScreen = editInputControls || getSupportFragmentManager().getBackStackEntryCount() > 0;
+        if (bottomNav != null) {
+            bottomNav.setVisibility(isSubScreen ? View.GONE : View.VISIBLE);
+        }
+        if (brandBadge != null) {
+            brandBadge.setVisibility(isSubScreen ? View.GONE : View.VISIBLE);
+        }
+        ActionBar actionBar = getSupportActionBar();
+        if (actionBar != null) {
+            actionBar.setDisplayHomeAsUpEnabled(isSubScreen);
+            if (isSubScreen) {
+                actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_back);
+            }
+        }
+    }
+
+    private void updateBottomNavSelection() {
+        applyTabStyle(navTabVm, navIconVm, navLabelVm, activePrimaryTabId == R.id.main_menu_windows_vm);
+        applyTabStyle(navTabContainers, navIconContainers, navLabelContainers, activePrimaryTabId == R.id.main_menu_containers);
+        applyTabStyle(navTabShortcuts, navIconShortcuts, navLabelShortcuts, activePrimaryTabId == R.id.main_menu_shortcuts);
+        applyTabStyle(navTabTools, navIconTools, navLabelTools, activePrimaryTabId == TAB_TOOLS_ID);
+    }
+
+    private void applyTabStyle(View tab, ImageView icon, TextView label, boolean selected) {
+        if (tab != null) {
+            tab.setBackgroundResource(selected ? R.drawable.monolith_nav_pill_active : 0);
+        }
+        int color = getColor(selected ? R.color.monolith_accent_bright : R.color.monolith_text_subtle);
+        if (icon != null) {
+            icon.setColorFilter(color);
+        }
+        if (label != null) {
+            label.setTextColor(color);
+        }
+    }
+
+    public void showAboutDialog() {
         ContentDialog dialog = new ContentDialog(this, R.layout.about_dialog);
         dialog.findViewById(R.id.LLBottomBar).setVisibility(View.GONE);
 
@@ -639,26 +683,5 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onDestroy() {
         VirexonPrivilegeManager.release();
         super.onDestroy();
-    }
-
-    private void setNavigationViewItemTextColor(NavigationView navigationView, int color) {
-        for (int i = 0; i < navigationView.getMenu().size(); i++) {
-            MenuItem menuItem = navigationView.getMenu().getItem(i);
-            setMenuItemTextColor(menuItem, color);
-
-            // If the menu item has sub-items, iterate through them
-            if (menuItem.hasSubMenu()) {
-                for (int j = 0; j < menuItem.getSubMenu().size(); j++) {
-                    MenuItem subMenuItem = menuItem.getSubMenu().getItem(j);
-                    setMenuItemTextColor(subMenuItem, color);
-                }
-            }
-        }
-    }
-
-    private void setMenuItemTextColor(MenuItem menuItem, int color) {
-        SpannableString spanString = new SpannableString(menuItem.getTitle());
-        spanString.setSpan(new ForegroundColorSpan(color), 0, spanString.length(), 0);
-        menuItem.setTitle(spanString);
     }
 }

@@ -246,4 +246,20 @@
     <string name="unable_to_remove_content_since_container_using">无法删除该附加内容，因为 %s 正在使用该版本Wine.</string>
     <string name="get_more_contents_form_github">你可以访问 https://github.com/longjunyu2/winlator/releases 获取更多附加内容。</string>
     <string name="use_xr">使用 OpenXR 集成</string>
+    <string name="nav_tab_vm">Windows</string>
+    <string name="nav_tab_containers">容器</string>
+    <string name="nav_tab_library">库</string>
+    <string name="nav_tab_tools">系统</string>
+    <string name="tools_section_controls">配置与输入</string>
+    <string name="tools_section_runtime">运行库与图形</string>
+    <string name="tools_section_data">数据与诊断</string>
+    <string name="vm_display_out_short">外接屏</string>
+    <string name="vm_external_launch_direct">直接在外接显示器打开</string>
+    <string name="vm_external_failed">外接显示器输出失败: %1$s</string>
+    <string name="vm_external_none_title">未检测到外接显示器</string>
+    <string name="vm_external_none_hint">请连接 USB-C HDMI/DP 显示器或无线投屏；不支持有线视频输出的设备仍可通过 Wi-Fi 或 USB ADB 使用笔记本模式。</string>
+    <string name="vm_external_ready_hint">外接显示器已就绪。可在虚拟机菜单或悬浮栏点击外接屏按钮全屏输出。</string>
+    <string name="vm_external_status_connected">外接屏: %1$s</string>
+    <string name="vm_external_status_disconnected">外接屏: 未连接</string>
+    <string name="launch_on_external_display">在外接显示器启动</string>
 </resources>

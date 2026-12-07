@@ -64,20 +64,24 @@
 
         <ImageView
             android:id="@+id/BTRun"
-            style="@style/LeftSideButton"
             android:layout_width="42dp"
             android:layout_height="38dp"
             android:layout_marginEnd="6dp"
+            android:background="@drawable/monolith_primary_btn_bg"
+            android:clickable="true"
+            android:focusable="true"
             android:padding="9dp"
             android:src="@drawable/icon_run"
             app:tint="@color/monolith_text_primary" />
 
         <ImageView
             android:id="@+id/BTMenu"
-            style="@style/RightSideButton"
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:padding="8dp"
+            android:background="@drawable/monolith_secondary_btn_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="9dp"
             android:src="@drawable/icon_list_item_menu"
             app:tint="@color/monolith_text_muted" />
     </LinearLayout>

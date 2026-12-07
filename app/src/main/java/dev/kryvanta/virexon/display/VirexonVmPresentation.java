@@ -14,6 +14,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -40,6 +41,9 @@ public final class VirexonVmPresentation extends Presentation implements Surface
         super.onCreate(savedInstanceState);
         if (getWindow() != null) {
             getWindow().setColorMode(ActivityInfo.COLOR_MODE_DEFAULT);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         }
         FrameLayout root = new FrameLayout(getContext());
         root.setBackgroundColor(Color.BLACK);
@@ -58,7 +62,7 @@ public final class VirexonVmPresentation extends Presentation implements Surface
     }
 
     public void drawBitmap(Bitmap bitmap, Paint paint) {
-        if (!surfaceReady || surfaceView == null) {
+        if (!surfaceReady || surfaceView == null || bitmap == null || bitmap.isRecycled()) {
             return;
         }
         VmSurfaceRenderer.drawFit(surfaceView.getHolder(), bitmap, paint, srcRect, dstRect);

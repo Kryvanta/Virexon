@@ -12,13 +12,14 @@
     <FrameLayout
         android:layout_width="42dp"
         android:layout_height="42dp"
-        android:background="@drawable/monolith_mark_badge">
+        android:background="@drawable/monolith_item_bg">
 
         <ImageView
+            android:id="@+id/IVVmIcon"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_big_picture_mode"
+            android:src="@drawable/ic_virexon_vm"
             app:tint="@color/monolith_accent" />
     </FrameLayout>
 

@@ -74,6 +74,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private TextView tvBootSubstatus;
     private TextView tvAccelStatus;
     private TextView btTouchMode;
+    private TextView btDisplayOut;
     private View llQuickBar;
     private View btShowBar;
 
@@ -171,6 +172,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         tvBootSubstatus = findViewById(R.id.TVVmBootSubstatus);
         tvAccelStatus = findViewById(R.id.TVVmAccelStatus);
         btTouchMode = findViewById(R.id.BTVmTouchMode);
+        btDisplayOut = findViewById(R.id.BTVmDisplayOut);
         llQuickBar = findViewById(R.id.LLVmQuickBar);
         btShowBar = findViewById(R.id.BTVmShowBar);
 
@@ -213,6 +215,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                     ? getString(R.string.quick_direct_touch)
                     : getString(R.string.quick_touchpad));
         });
+
+        if (btDisplayOut != null) {
+            btDisplayOut.setOnClickListener(v -> showDisplayOutputDialog());
+        }
+        updateDisplayOutButton();
 
         btKeys.setOnClickListener(v -> showVmControlCenter());
 
@@ -750,7 +757,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     }
 
     private void renderFrame(int[] pixels, int width, int height) {
-        if (shuttingDown.get() || !surfaceReady || width <= 0 || height <= 0) return;
+        if (shuttingDown.get() || width <= 0 || height <= 0) return;
         synchronized (renderLock) {
             if (framebufferBitmap == null || fbWidth != width || fbHeight != height) {
                 if (framebufferBitmap != null && !framebufferBitmap.isRecycled()) {
@@ -767,7 +774,9 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                 });
             }
             framebufferBitmap.setPixels(pixels, 0, width, 0, 0, width, height);
-            drawBitmapToSurface();
+            if (surfaceReady) {
+                drawBitmapToSurface();
+            }
             VirexonVmPresentation pres = externalPresentation;
             if (pres != null && pres.isSurfaceReady()) {
                 pres.drawBitmap(framebufferBitmap, drawPaint);
@@ -811,6 +820,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         if (laptopWebServer != null && laptopWebServer.isRunning()) {
             laptopWebServer.stop();
             laptopWebServer = null;
+            updateDisplayOutButton();
             Toast.makeText(this, R.string.vm_laptop_mode_stop, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -855,6 +865,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         try {
             server.start();
             laptopWebServer = server;
+            updateDisplayOutButton();
             String authUrl = server.getAuthenticatedLanUrl();
             String pin = server.getPairingPin();
             int port = server.getPort();
@@ -872,6 +883,55 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         }
     }
 
+    private void showDisplayOutputDialog() {
+        final Display ext = ExternalDisplayHelper.findExternalDisplay(this);
+        final java.util.List<String> labels = new java.util.ArrayList<>();
+        final java.util.List<Runnable> actions = new java.util.ArrayList<>();
+
+        String title;
+        if (ext != null) {
+            title = ExternalDisplayHelper.describeDisplay(ext);
+            labels.add(getString(externalDisplayEnabled ? R.string.vm_external_disable : R.string.vm_external_enable));
+            actions.add(() -> {
+                externalDisplayEnabled = !externalDisplayEnabled;
+                syncExternalPresentation();
+            });
+
+            if (vmConfig != null) {
+                labels.add(getString(R.string.vm_external_launch_direct));
+                actions.add(() -> {
+                    Intent intent = new Intent(this, VirexonVmDisplayActivity.class);
+                    intent.putExtra(EXTRA_VM_ID, vmConfig.id);
+                    ExternalDisplayHelper.launchActivityOnDisplayWithFallback(this, intent, ext.getDisplayId(), () ->
+                            Toast.makeText(this, getString(R.string.vm_external_failed, "Activity display launch denied"), Toast.LENGTH_LONG).show());
+                });
+            }
+        } else {
+            title = getString(R.string.vm_external_none_title);
+        }
+
+        boolean laptopOn = laptopWebServer != null && laptopWebServer.isRunning();
+        labels.add(getString(laptopOn ? R.string.vm_laptop_mode_stop : R.string.vm_laptop_mode));
+        actions.add(this::toggleLaptopModeServer);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run())
+                .setNegativeButton(R.string.cancel, null);
+        if (ext == null) {
+            Toast.makeText(this, R.string.vm_external_none_hint, Toast.LENGTH_SHORT).show();
+        }
+        builder.show();
+    }
+
+    private void updateDisplayOutButton() {
+        if (btDisplayOut == null) return;
+        boolean laptopOn = laptopWebServer != null && laptopWebServer.isRunning();
+        boolean extActive = (externalPresentation != null) || laptopOn;
+        btDisplayOut.setBackgroundResource(extActive ? R.drawable.monolith_pill_ready : R.drawable.monolith_item_bg);
+        btDisplayOut.setTextColor(getColor(extActive ? R.color.monolith_success : R.color.monolith_text_primary));
+    }
+
     private void setupExternalDisplayTracking() {
         displayListener = ExternalDisplayHelper.registerListener(this, () -> runOnUiThread(this::syncExternalPresentation));
         syncExternalPresentation();
@@ -882,10 +942,12 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         Display ext = externalDisplayEnabled ? ExternalDisplayHelper.findExternalDisplay(this) : null;
         if (ext == null) {
             dismissExternalPresentation();
+            updateDisplayOutButton();
             return;
         }
         if (externalPresentation != null && externalPresentation.getDisplay() != null
                 && externalPresentation.getDisplay().getDisplayId() == ext.getDisplayId()) {
+            updateDisplayOutButton();
             return;
         }
         dismissExternalPresentation();
@@ -899,9 +961,13 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         });
         try {
             externalPresentation.show();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.w("VirexonVmDisplay", "Presentation show failed", e);
             externalPresentation = null;
+            String err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            Toast.makeText(this, getString(R.string.vm_external_failed, err), Toast.LENGTH_LONG).show();
         }
+        updateDisplayOutButton();
     }
 
     private void dismissExternalPresentation() {
