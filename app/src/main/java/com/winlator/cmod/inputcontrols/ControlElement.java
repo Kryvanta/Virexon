@@ -304,7 +304,6 @@ public class ControlElement {
     }
 
 
-
     private String getDisplayText() {
         if (text != null && !text.isEmpty()) {
             return text;
@@ -462,14 +461,12 @@ public class ControlElement {
                 path.lineTo(cx + offsetY, cy + offsetX);
                 path.close();
 
-                // -- FILL first if engaged
                 if (isEngaged()) {
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(fillColor);
                     canvas.drawPath(path, paint);
                 }
 
-                // -- then STROKE (existing)
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setColor(selected ? inputControlsView.getSecondaryColor() : primaryColor);
                 paint.setStrokeWidth(strokeWidth);
@@ -502,7 +499,6 @@ public class ControlElement {
                     float lineTop = boundingBox.top + strokeWidth * 0.5f;
                     float lineBottom = boundingBox.bottom - strokeWidth * 0.5f;
                     float startX = boundingBox.left;
-//                    canvas.drawRoundRect(startX, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, radius, paint);
 
                     canvas.save();
                     path.addRoundRect(startX, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, radius, Path.Direction.CW);
@@ -535,7 +531,6 @@ public class ControlElement {
                     float lineLeft = boundingBox.left + strokeWidth * 0.5f;
                     float lineRight = boundingBox.right - strokeWidth * 0.5f;
                     float startY = boundingBox.top;
-//                    canvas.drawRoundRect(boundingBox.left, startY, boundingBox.right, boundingBox.bottom, radius, radius, paint);
 
                     canvas.save();
                     path.addRoundRect(boundingBox.left, startY, boundingBox.right, boundingBox.bottom, radius, radius, Path.Direction.CW);
@@ -570,12 +565,10 @@ public class ControlElement {
                 int cy = boundingBox.centerY();
                 int oldColor = paint.getColor();
 
-                // outer ring
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setColor(selected ? inputControlsView.getSecondaryColor() : primaryColor);
                 canvas.drawCircle(cx, cy, boundingBox.height() * 0.5f, paint);
 
-                // knob
                 float thumbstickX = getCurrentPosition().x;
                 float thumbstickY = getCurrentPosition().y;
                 short thumbRadius = (short) (snappingSize * 3.5f * scale);
@@ -670,7 +663,7 @@ public class ControlElement {
 
         currentPointerId = pointerId;
 
-        /* ---------- Button and Range-Button ---------- */
+        /* Button and Range-Button */
         if (type == Type.BUTTON || type == Type.RANGE_BUTTON) {
             if (isKeepButtonPressedAfterMinTime()) touchTime = System.currentTimeMillis();
 
@@ -684,7 +677,7 @@ public class ControlElement {
             return true;
         }
 
-        /* ---------- Stick ---------- */
+        /* Stick */
         if (type == Type.STICK) {
             // Record where the finger landed so relative motion is smooth.
             touchDownOrigin.set(x, y);
@@ -692,7 +685,6 @@ public class ControlElement {
             // Force neutral value on first frame.
             handleTouchMove(pointerId, x, y);
 
-            // Visually centre the knob.
             Rect bb = getBoundingBox();
             setCurrentPosition(bb.centerX(), bb.centerY());
 
@@ -700,7 +692,7 @@ public class ControlElement {
             return true;
         }
 
-        /* ---------- Track-pad, D-pad, etc. ---------- */
+        /* Track-pad, D-pad, etc. */
         if (type == Type.TRACKPAD) {
             if (currentPosition == null) currentPosition = new PointF();
             currentPosition.set(x, y);
@@ -746,13 +738,10 @@ public class ControlElement {
             }
 
             if (type == Type.STICK) {
-                // --- START OF STICK-SPECIFIC LOGIC ---
 
-                // 1. Calculate offset from the initial touch point for relative movement.
                 float offsetX = x - touchDownOrigin.x;
                 float offsetY = y - touchDownOrigin.y;
 
-                // 2. Constrain the movement to a circular area.
                 float distanceSq = offsetX * offsetX + offsetY * offsetY;
                 if (distanceSq > radius * radius) {
                     float magnitude = (float) Math.sqrt(distanceSq);
@@ -760,16 +749,13 @@ public class ControlElement {
                     offsetY = (offsetY / magnitude) * radius;
                 }
 
-                // 3. Update the visual position of the stick's knob.
                 if (currentPosition == null) currentPosition = new PointF();
                 currentPosition.x = boundingBox.centerX() + offsetX;
                 currentPosition.y = boundingBox.centerY() + offsetY;
 
-                // 4. Calculate the final -1.0 to 1.0 logical values.
                 deltaX = offsetX / radius;
                 deltaY = offsetY / radius;
 
-                // 5. Send the input events to the game.
                 final boolean[] states = {deltaY <= -STICK_DEAD_ZONE, deltaX >= STICK_DEAD_ZONE, deltaY >= STICK_DEAD_ZONE, deltaX <= -STICK_DEAD_ZONE};
 
                 for (byte i = 0; i < 4; i++) {
@@ -852,7 +838,7 @@ public class ControlElement {
     public boolean handleTouchUp(int pointerId) {
         if (pointerId != currentPointerId) return false;
 
-        /* ========= BUTTON & RANGE_BUTTON ========= */
+        /* BUTTON & RANGE_BUTTON */
         if (type == Type.BUTTON || type == Type.RANGE_BUTTON) {
             final Binding binding = getBindingAt(0);
             final long    now     = System.currentTimeMillis();
@@ -868,13 +854,12 @@ public class ControlElement {
                     inputControlsView.invalidate();
                 }, delay);
             } else {
-                // For toggles send release only if we were latched; otherwise always.
                 if (!toggleSwitch || selected) {
                     inputControlsView.handleInputEvent(binding, false);
                 }
             }
 
-            /* ----- toggle-latch behaviour ----- */
+            /* toggle-latch behaviour */
             if (toggleSwitch) selected = !selected;
 
             if (type == Type.RANGE_BUTTON) {
@@ -886,7 +871,7 @@ public class ControlElement {
             return true;
         }
 
-        /* ========= D-PAD / STICK / TRACKPAD ========= */
+        /* D-PAD / STICK / TRACKPAD */
         else if (type == Type.D_PAD || type == Type.STICK || type == Type.TRACKPAD) {
             for (byte i = 0; i < states.length; i++) {
                 if (states[i]) inputControlsView.handleInputEvent(getBindingAt(i), false);
@@ -912,13 +897,11 @@ public class ControlElement {
         return currentPosition;
     }
 
-    // New setter for current position to allow resetting
     public void setCurrentPosition(float x, float y) {
         if (currentPosition == null) {
             currentPosition = new PointF();
         }
         currentPosition.set(x, y);
-        // Optionally invalidate the view to trigger a redraw
         inputControlsView.invalidate();
     }
 

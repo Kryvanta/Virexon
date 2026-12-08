@@ -47,7 +47,6 @@ import java.nio.file.Files;
                     container.getIconsDir(32),
                     container.getIconsDir(16) };
 
-            /* --- NEW: flag so we know we actually parsed the header --- */
             boolean seenDesktopEntry = false;
 
             String section = "";
@@ -59,7 +58,7 @@ import java.nio.file.Files;
 
                 if (line.startsWith("[")) {
                     section = line.substring(1, line.indexOf(']'));
-                    if ("Desktop Entry".equals(section)) seenDesktopEntry = true;   // <-- NEW
+                    if ("Desktop Entry".equals(section)) seenDesktopEntry = true;
                     continue;
                 }
 
@@ -83,27 +82,21 @@ import java.nio.file.Files;
                 }
             }
 
-            /* --- NEW: quick bail-out if header was missing or no meaningful data --- */
             if (!seenDesktopEntry) {
                 Log.w("Shortcut", "Ignoring malformed shortcut (no [Desktop Entry]): "
                         + file.getName());
                 throw new IllegalArgumentException("Malformed .desktop file");
             }
 
-            /* ------------------------------------------------------------------ */
-            /*                 SAFE handling of Exec → path                       */
-            /* ------------------------------------------------------------------ */
             int winePos = execArgs.lastIndexOf("wine ");
             if (winePos != -1) {
-                // +5 because "wine " is five chars (w i n e ␠)
                 this.path = StringUtils.unescape(execArgs.substring(winePos + 5).trim());
             } else {
                 Log.w("Shortcut", "Exec line missing or has no \"wine \" prefix: "
                         + file.getName());
-                this.path = "";        // or leave null / handle however you prefer
+                this.path = "";
             }
 
-            // Check for custom icon path first
             String customIconPath = getExtra("customIconPath");
             if (!customIconPath.isEmpty()) {
                 iconFile = new File(customIconPath);
@@ -112,7 +105,6 @@ import java.nio.file.Files;
                 }
             }
 
-            /* --- everything else unchanged ------------------------------------ */
             this.name     = FileUtils.getBasename(file.getPath());
             this.icon     = icon;
             this.iconFile = iconFile;
@@ -125,7 +117,6 @@ import java.nio.file.Files;
         }
 
         private void loadCoverArt() {
-            // Check for custom cover art first
             if (customCoverArtPath != null && !customCoverArtPath.isEmpty()) {
                 File customCoverArtFile = new File(customCoverArtPath);
                 if (customCoverArtFile.isFile()) {
@@ -134,14 +125,12 @@ import java.nio.file.Files;
                 }
             }
 
-            // Fallback to standard cover art location
             File defaultCoverArtFile = new File(COVER_ART_DIR, this.name + ".png");
             if (defaultCoverArtFile.isFile()) {
                 this.coverArt = BitmapFactory.decodeFile(defaultCoverArtFile.getPath());
             }
         }
 
-        // Getters and setters for coverArt and customCoverArtPath
         public Bitmap getCoverArt() {
             return coverArt;
         }
@@ -202,7 +191,6 @@ import java.nio.file.Files;
                 }
             }
 
-            // Verify that the file reference is correct
             if (!file.getName().endsWith(".desktop")) {
                 Log.e("Shortcut", "Incorrect file reference before saving: " + file.getPath());
                 return; // Prevent saving to an incorrect file
@@ -219,7 +207,6 @@ import java.nio.file.Files;
             }
         }
 
-        // Save the custom cover art to the default cover art directory
         public void saveCustomCoverArt(Bitmap coverArt) {
             try {
                 File coverArtDir = new File(container.getRootDir(), COVER_ART_DIR); // Ensure the path is relative to the container's root directory
@@ -245,15 +232,12 @@ import java.nio.file.Files;
         }
 
 
-
         public void removeCustomCoverArt() {
             if (customCoverArtPath != null && !customCoverArtPath.isEmpty()) {
                 File customCoverArtFile = new File(customCoverArtPath);
 
-                // Log the path to be deleted
                 Log.d("Shortcut", "Removing custom cover art file at: " + customCoverArtPath);
 
-                // Delete the file if it exists
                 if (customCoverArtFile.exists() && customCoverArtFile.delete()) {
                     Log.d("Shortcut", "Custom cover art file deleted successfully.");
                 } else {
@@ -261,33 +245,26 @@ import java.nio.file.Files;
                 }
             }
 
-            // Reset the custom cover art path and cover art object
             this.customCoverArtPath = null;
             this.coverArt = null;
 
-            // Remove it from extra data and save the state
             putExtra("customCoverArtPath", null);
             saveData();
 
-            // Log the state after removal
             Log.d("Shortcut", "Shortcut state saved after removing custom cover art. Current path: " + customCoverArtPath);
         }
 
         public boolean cloneToContainer(Container newContainer) {
             try {
-                // Define the path for the new .desktop file in the new container
                 File newShortcutFile = new File(newContainer.getDesktopDir(), this.file.getName());
 
-                // Read the existing .desktop file
                 ArrayList<String> lines = FileUtils.readLines(this.file);
 
-                // Prepare the content for the new .desktop file with updated container_id
                 StringBuilder updatedContent = new StringBuilder();
                 boolean containerIdFound = false;
 
                 for (String line : lines) {
                     if (line.startsWith("container_id:")) {
-                        // Update the container_id to the new container
                         updatedContent.append("container_id:").append(newContainer.id).append("\n");
                         containerIdFound = true;
                     } else {
@@ -295,15 +272,12 @@ import java.nio.file.Files;
                     }
                 }
 
-                // If the container_id wasn't found in the original file, add it
                 if (!containerIdFound) {
                     updatedContent.append("container_id:").append(newContainer.id).append("\n");
                 }
 
-                // Write the updated content to the new .desktop file
                 FileUtils.writeString(newShortcutFile, updatedContent.toString());
 
-                // Optionally copy the icon if it exists
                 if (this.iconFile != null && this.iconFile.isFile()) {
                     File newIconFile = new File(newContainer.getIconsDir(64), this.iconFile.getName());
                     FileUtils.copy(this.iconFile, newIconFile);

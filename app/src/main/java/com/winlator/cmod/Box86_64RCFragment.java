@@ -75,7 +75,6 @@ public class Box86_64RCFragment extends Fragment {
         setHasOptionsMenu(false);
         manager = new RCManager(getContext());
 
-        // Initialize isDarkMode based on shared preferences or theme
         isDarkMode = PreferenceManager.getDefaultSharedPreferences(getContext())
                 .getBoolean("dark_mode", true);
     }
@@ -111,7 +110,6 @@ public class Box86_64RCFragment extends Fragment {
 
         EditText etFilter = layout.findViewById(R.id.ETFilter);
 
-        // Set the background resource based on isDarkMode
         etFilter.setBackgroundResource(isDarkMode ? R.drawable.edit_text_dark : R.drawable.edit_text);
 
         etFilter.addTextChangedListener(textWatcher);
@@ -134,7 +132,6 @@ public class Box86_64RCFragment extends Fragment {
 
         spinner.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, values));
 
-        // Set popup background based on theme
         spinner.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -746,12 +743,12 @@ public class Box86_64RCFragment extends Fragment {
 
     private static void applyDarkThemeToEditText(EditText editText, boolean isDarkMode) {
         if (isDarkMode) {
-            editText.setTextColor(Color.WHITE); // Set text color to white for dark theme
-            editText.setHintTextColor(Color.GRAY); // Set hint color to gray
+            editText.setTextColor(Color.WHITE);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text_dark); // Custom dark background drawable
         } else {
-            editText.setTextColor(Color.BLACK); // Default text color
-            editText.setHintTextColor(Color.GRAY); // Default hint color
+            editText.setTextColor(Color.BLACK);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text); // Custom light background drawable
         }
     }

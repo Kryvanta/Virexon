@@ -15,13 +15,11 @@ public class ColorEffect extends Effect {
         this.gamma = 1.0f;      // Default gamma value (no change)
     }
 
-    // Creates and returns the ShaderMaterial for this effect
     @Override
     protected ShaderMaterial createMaterial() {
         return new ColorEffectMaterial();
     }
 
-    // Getters and Setters
     public float getBrightness() {
         return brightness;
     }
@@ -46,7 +44,6 @@ public class ColorEffect extends Effect {
         this.gamma = gamma;
     }
 
-    // Inner class implementing the Color effect shader material
     private class ColorEffectMaterial extends ScreenMaterial {
         public ColorEffectMaterial() {
             super();
@@ -77,17 +74,14 @@ public class ColorEffect extends Effect {
         public void use() {
             super.use(); // Bind the shader program
 
-            // Log the values before applying them to the shader
             float brightness = ColorEffect.this.getBrightness();
             float contrast = ColorEffect.this.getContrast();
             float gamma = ColorEffect.this.getGamma();
 
-            // Clamp the values to ensure they are within a reasonable range
             brightness = Math.max(-1.0f, Math.min(brightness, 1.0f)); // Clamping between -1.0 and 1.0
             contrast = Math.max(0.0f, Math.min(contrast, 2.0f)); // Clamping between 0.0 and 2.0
             gamma = Math.max(0.1f, Math.min(gamma, 5.0f)); // Clamping between 0.1 and 5.0
 
-            // Set the shader uniform values for brightness, contrast, and gamma using the clamped values
             setUniformFloat("brightness", brightness);
             setUniformFloat("contrast", contrast);
             setUniformFloat("gamma", gamma);

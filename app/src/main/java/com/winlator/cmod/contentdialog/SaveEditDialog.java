@@ -29,14 +29,12 @@ public class SaveEditDialog extends ContentDialog {
     private final Activity activity;
     private Container selectedContainer;
     private TextView tvOriginalPath;
-    //private TextView tvUpdatedPath;
     private String selectedPath;
     private EditText etTitle;
     private Save saveToEdit;
 
     private boolean isDarkMode;
 
-    // Constructor for editing an existing save
     public SaveEditDialog(Activity activity, SaveManager saveManager, ContainerManager containerManager, Save saveToEdit) {
         super(activity, R.layout.save_edit_dialog);
         this.activity = activity;
@@ -61,41 +59,20 @@ public class SaveEditDialog extends ContentDialog {
 
         etTitle = findViewById(R.id.ETTitle);
 
-        // Set the background resource based on isDarkMode
         etTitle.setBackgroundResource(isDarkMode ? R.drawable.edit_text_dark : R.drawable.edit_text);
 
         tvOriginalPath = findViewById(R.id.TVOriginalPath);
-        //tvUpdatedPath = findViewById(R.id.TVUpdatedPath);
 
-        // Display original path
         etTitle.setText(saveToEdit.getTitle());
         tvOriginalPath.setText(saveToEdit.path);
         selectedPath = saveToEdit.path;
-        //tvUpdatedPath.setText(selectedPath);
-        //tvUpdatedPath.setVisibility(View.VISIBLE);
 
         final Spinner sContainer = findViewById(R.id.SContainer);
-        //loadContainerSpinner(sContainer);
-
-        // Set the background resource based on isDarkMode
-//        sContainer.setBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
-//        sContainer.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
         int containerPosition = containerManager.getContainers().indexOf(saveToEdit.container);
         if (containerPosition >= 0) {
             sContainer.setSelection(containerPosition);
         }
-
-        /*
-        findViewById(R.id.BTPickPath).setOnClickListener((v) -> {
-            if (selectedContainer != null) {
-                openFolderPicker();
-            } else {
-                AppUtils.showToast(context, R.string.select_container_first);
-            }
-        });
-
-         */
 
         // Container can't be modified in edit mode
         Container currentContainer = saveToEdit.container;
@@ -122,37 +99,8 @@ public class SaveEditDialog extends ContentDialog {
 
     public void updateSelectedPath(String path) {
         selectedPath = path;
-        //tvUpdatedPath.setText(path);
-        //tvUpdatedPath.setVisibility(View.VISIBLE);
-        Log.d("SaveEditDialog", "Selected Path Updated in UI: " + path); // Debug log
+        Log.d("SaveEditDialog", "Selected Path Updated in UI: " + path);
     }
-
-    /*
-    private void loadContainerSpinner(Spinner sContainer) {
-        List<Container> containers = containerManager.getContainers();
-        List<String> containerNames = new ArrayList<>();
-        for (Container container : containers) {
-            containerNames.add(container.getName());
-        }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_item, containerNames);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        sContainer.setAdapter(adapter);
-
-        sContainer.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                selectedContainer = containers.get(position);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                selectedContainer = null;
-            }
-        });
-    }
-
-     */
 
     private void openFolderPicker() {
         if (selectedContainer == null || selectedContainer.getRootDir() == null) {
@@ -166,7 +114,7 @@ public class SaveEditDialog extends ContentDialog {
         Intent intent = new Intent(activity, CustomFilePickerActivity.class);
         intent.putExtra("initialDirectory", dynamicPath);
         intent.putExtra("isEditing", true); // Indicate that we are editing an existing save
-        intent.putExtra("editingPath", saveToEdit.path); // Pass the current path if editing
+        intent.putExtra("editingPath", saveToEdit.path);
 
         activity.startActivityForResult(intent, REQUEST_CODE_CUSTOM_FILE_PICKER);
     }

@@ -22,7 +22,6 @@ import com.winlator.cmod.contents.ContentsManager;
 import com.winlator.cmod.core.Callback;
 import com.winlator.cmod.core.DefaultVersion;
 import com.winlator.cmod.core.EnvVars;
-import com.winlator.cmod.core.EvshimPatcher;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.ProcessHelper;
@@ -60,7 +59,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     private Container container;
     private final Shortcut shortcut;
 
-//    private static SysVSharedMemory shmMgr;
     private static XConnectorEpoll shmServer;
     
     public void setWineInfo(WineInfo wineInfo) {
@@ -86,7 +84,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         Log.i("BionicProgramLauncherComponent", "Extracting required box64 version: " + box64Version);
         File rootDir = imageFs.getRootDir();
 
-        // No more version check, just extract directly.
         ContentProfile profile = contentsManager.getProfileByEntryName("box64-" + box64Version);
         if (profile != null) {
             contentsManager.applyContent(profile);
@@ -94,17 +91,14 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
             TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "box86_64/box64-" + box64Version + ".tzst", rootDir);
         }
 
-        // Update the metadata so the container knows which version is installed.
         container.putExtra("box64Version", box64Version);
         container.saveData();
 
-        // Set execute permissions.
         File box64File = new File(rootDir, "usr/bin/box64");
         if (box64File.exists()) {
             FileUtils.chmod(box64File, 0755);
         }
     }
-
 
 
     private void extractEmulatorsDlls() {;
@@ -159,12 +153,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
                 extractEmulatorsDlls();
             else
                 extractBox86_64Files();
-//            checkDependencies();
-            // If we end up needing to inject winebus.so into user installed contents
-//            EvshimPatcher.patchWineTree(
-//                    environment.getContext(),
-//                    new File(environment.getImageFs().getWinePath()),
-//                    wineInfo.isArm64EC());
             pid = execGuestProgram();
         }
     }
@@ -229,10 +217,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
     private int execGuestProgram() {
 
-        // final int MAX_PLAYERS = 1; // old static method
 
         File tmpDir = environment.getImageFs().getTmpDir();
-        // Get the number of enabled players directly from ControllerManager.
         final int enabledPlayerCount = ControllerManager.getInstance().getEnabledPlayerCount();
         for (int i = 0; i < enabledPlayerCount; i++) {
             String memPath;
@@ -277,7 +263,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         EnvVars envVars = new EnvVars();
 
-        // Use the ControllerManager's dynamic count for the environment variable
         envVars.put("EVSHIM_MAX_PLAYERS", String.valueOf(enabledPlayerCount));
 
 
@@ -292,7 +277,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         if (envVars.get("BOX64_MMAP32").equals("1") && !wineInfo.isArm64EC())
             envVars.put("WRAPPER_DISABLE_PLACED", "1");
 
-        // Setting up essential environment variables for Wine
         envVars.put("HOME", imageFs.home_path);
         envVars.put("USER", ImageFs.USER);
         envVars.put("TMPDIR", rootDir.getPath() + "/usr/tmp");
@@ -332,7 +316,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         if (connectivityManager.getActiveNetwork() != null) {
             ArrayList<InetAddress> dnsServers = new ArrayList<>(connectivityManager.getLinkProperties(connectivityManager.getActiveNetwork()).getDnsServers());
 
-            // Check if the dnsServers list is not empty before getting an item
             if (!dnsServers.isEmpty()) {
                 primaryDNS = dnsServers.get(0).toString().substring(1);
             }
@@ -342,12 +325,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         
         String ld_preload = "";
         
-        // Check for specific shared memory libraries
-//        if ((new File(imageFs.getLibDir(), "libandroid-sysvshm.so")).exists()){
-//            ld_preload = imageFs.getLibDir() + "/libandroid-sysvshm.so";
-//        }
-
-        //String nativeDir = context.getApplicationInfo().nativeLibraryDir; // e.g. /data/app/…/lib/arm64
 
         String sysvPath = imageFs.getLibDir() + "/libandroid-sysvshm.so";
 
@@ -363,7 +340,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         envVars.put("EVSHIM_SHM_NAME", "controller-shm0");
         
-        // Merge any additional environment variables from external sources
         if (this.envVars != null) {
             envVars.putAll(this.envVars);
         }
@@ -372,7 +348,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         if (shortcut != null)
             emulator = shortcut.getExtra("emulator", container.getEmulator());
 
-        // Construct the command without Box64 to the Wine executable
         String command = "";
         String overriddenCommand = envVars.get("GUEST_PROGRAM_LAUNCHER_COMMAND");
         if (!overriddenCommand.isEmpty()) {
@@ -393,7 +368,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
                 command = imageFs.getBinDir() + "/box64 " + guestExecutable;
         }
 
-        // **Maybe remove this: Set execute permissions for box64 if necessary (Glibc/Proot artifact)
         File box64File = new File(rootDir, "/usr/bin/box64");
         if (box64File.exists()) {
             FileUtils.chmod(box64File, 0755);
@@ -442,7 +416,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         envVars.put("PATH", imageFs.getRootDir().getPath() + "/usr/bin:/usr/local/bin:" + imageFs.getWinePath() + "/bin");
 
-        // Execute the command and capture its output
         try {
             java.lang.Process process = Runtime.getRuntime().exec(command, envVars.toStringArray(), imageFs.getRootDir());
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));

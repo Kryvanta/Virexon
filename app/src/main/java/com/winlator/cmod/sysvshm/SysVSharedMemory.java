@@ -133,7 +133,6 @@ public class SysVSharedMemory {
                     shmemory.fd = -1;
                 }
                 shmemories.remove(shmid);
-//                Log.i("SysVSHM", "Removed and closed FD for SHMID "+shmid);
             }
         }
     }
@@ -141,7 +140,6 @@ public class SysVSharedMemory {
     public int get(int shmid, long size) {
         synchronized (shmemories) {
             if (shmemories.get(shmid) != null) {
-//                Log.e("SysVSHM", "Attempted to get a new segment with an existing ID: "+shmid);
                 return -1;
             }
 

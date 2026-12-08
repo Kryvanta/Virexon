@@ -33,6 +33,7 @@ import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -95,6 +96,7 @@ import com.winlator.cmod.core.VirexonSessionService;
 import com.winlator.cmod.core.Win32AppWorkarounds;
 import dev.kryvanta.virexon.VirexonDefaults;
 import dev.kryvanta.virexon.VirexonPerfProfile;
+import dev.kryvanta.virexon.display.ExternalDisplayHelper;
 import com.winlator.cmod.core.WineInfo;
 import com.winlator.cmod.core.WineRegistryEditor;
 import com.winlator.cmod.core.WineRequestHandler;
@@ -122,7 +124,6 @@ import com.winlator.cmod.widget.InputControlsView;
 import com.winlator.cmod.widget.LogView;
 import com.winlator.cmod.widget.MagnifierView;
 import com.winlator.cmod.widget.TouchpadView;
-import com.winlator.cmod.widget.WinetricksFloatingView;
 import com.winlator.cmod.widget.XServerView;
 import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.TaskManagerDialog;
@@ -221,12 +222,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private boolean isPaused = false;
     private boolean isRelativeMouseMovement;
 
-    // Inside the XServerDisplayActivity class
     private SensorManager sensorManager;
     private Sensor gyroSensor;
     private ExternalController controller;
 
-    // Playtime stats tracking
     private long startTime;
     private SharedPreferences playtimePrefs;
     private String shortcutName;
@@ -247,8 +246,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private Win32AppWorkarounds win32AppWorkarounds;
     private EnvVars overrideEnvVars;
-
-    private WinetricksFloatingView winetricksFloatingView;
 
     private boolean capturePointerOnNextFocus = false;
 
@@ -291,7 +288,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         @Override
         public void onAccuracyChanged(Sensor sensor, int accuracy) {
-            // No action needed
         }
     };
 
@@ -302,26 +298,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
         setContentView(R.layout.xserver_display_activity);
+        if (ExternalDisplayHelper.getCurrentDisplayId(this) != Display.DEFAULT_DISPLAY) {
+            ExternalDisplayHelper.applyOptimalDisplayMode(getWindow(), ExternalDisplayHelper.resolveWindowDisplay(this));
+        }
 
         ControllerManager.getInstance().init(this);
 
         setupAudioDeviceListener();
 
 
-
         preloaderDialog = new PreloaderDialog(this);
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
 
 
-        // Check for Dark Mode (Pure-Dark Monolith default)
         isDarkMode = preferences.getBoolean("dark_mode", true);
 
         boolean isOpenWithAndroidBrowser = preferences.getBoolean("open_with_android_browser", false);
         boolean isShareAndroidClipboard = preferences.getBoolean("share_android_clipboard", false);
 
-        // Initialize the WinHandler after context is set up
         winHandler = new WinHandler(this);
-//        winHandler.initializeController();
         controller = winHandler.getCurrentController();
 
         if (isOpenWithAndroidBrowser || isShareAndroidClipboard)
@@ -333,30 +328,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
 
-
-        // Check if xinputDisabled extra is passed
         boolean xinputDisabledFromShortcut = false;
 
 
-
-
-        // Initialize SensorManager
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
 
         boolean gyroEnabled = preferences.getBoolean("gyro_enabled", false);
 
         if (gyroEnabled) {
-            // Register the sensor event listener
             sensorManager.registerListener(gyroListener, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
         }
 
 
-
-        // Record the start time
         startTime = System.currentTimeMillis();
 
-        // Initialize handler for periodic saving
         handler = new Handler(Looper.getMainLooper());
         savePlaytimeRunnable = new Runnable() {
             @Override
@@ -367,8 +353,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         };
         handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
 
-
-        // Handler and Runnable to manage timeout for hiding controls
 
         boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", true);
 
@@ -415,9 +399,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         Menu menu = navigationView.getMenu();
         menu.findItem(R.id.main_menu_logs).setVisible(enableLogs);
         menu.findItem(R.id.main_menu_logs).setEnabled(enableLogs);
-        allowMagnifier = !XrActivity.isEnabled(this);
-
-
+        allowMagnifier = true;
 
 
         navigationView.setNavigationItemSelectedListener(this);
@@ -434,7 +416,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         applyGroup(menu, R.id.group_display, R.id.header_display, expDisplay);
         applyGroup(menu, R.id.group_system,  R.id.header_system,  expSystem);
 
-        // tune RV
         RecyclerView rv = navRecycler();
         if (rv != null) {
             rv.setItemAnimator(null);               // no default blink
@@ -447,26 +428,20 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         imageFs = ImageFs.find(this);
 
         String screenSize = Container.DEFAULT_SCREEN_SIZE;
-//        if (!isGenerateWineprefix()) {
         containerManager = new ContainerManager(this);
         container = containerManager.getContainerById(getIntent().getIntExtra("container_id", 0));
-//            containerManager.activateContainer(container);
 
-        // Log shortcut_path
         String shortcutPath = getIntent().getStringExtra("shortcut_path");
         Log.d("XServerDisplayActivity", "Shortcut Path: " + shortcutPath);
 
 
-        // Determine container ID
         int containerId = getIntent().getIntExtra("container_id", 0);
         Log.d("XServerDisplayActivity", "Container ID from Intent: " + containerId);
         if (containerId == 0) {
             Log.d("XServerDisplayActivity", "Container ID is 0, attempting to parse from .desktop file");
-            // Proceed with .desktop file parsing
         }
 
 
-        // If container_id is 0, read from the .desktop file
         if (containerId == 0 && shortcutPath != null && !shortcutPath.isEmpty()) {
             File shortcutFile = new File(shortcutPath);
             containerId = parseContainerIdFromDesktopFile(shortcutFile);
@@ -474,11 +449,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
 
-        // Initialize playtime tracking
         playtimePrefs = getSharedPreferences("playtime_stats", MODE_PRIVATE);
         shortcutName = getIntent().getStringExtra("shortcut_name");
 
-        // Ensure shortcutPath is not null before proceeding
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
             if (shortcutName == null || shortcutName.isEmpty()) {
                 shortcutName = parseShortcutNameFromDesktopFile(new File(shortcutPath));
@@ -489,13 +462,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
 
-        // Increment play count at the start of a session
         incrementPlayCount();
 
-        // Log the final container_id
         Log.d("XServerDisplayActivity", "Final Container ID: " + containerId);
 
-        // Retrieve the container and check if it's null
         container = containerManager.getContainerById(containerId);
 
         if (container == null) {
@@ -523,15 +493,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             ProcessHelper.addDebugCallback(debugDialog = new DebugDialog(this));
         }
 
-        // Retrieve secondary executable and delay
         String secondaryExec = shortcut != null ? shortcut.getExtra("secondaryExec") : null;
         int execDelay = shortcut != null ? Integer.parseInt(shortcut.getExtra("execDelay", "0")) : 0;
 
-        // Debug logging for secondaryExec and execDelay
         Log.d("XServerDisplayActivity", "Secondary Exec: " + secondaryExec);
         Log.d("XServerDisplayActivity", "Execution Delay: " + execDelay);
 
-        // If a secondary executable is specified, schedule it
         if (secondaryExec != null && !secondaryExec.isEmpty() && execDelay > 0) {
             scheduleSecondaryExecution(secondaryExec, execDelay);
             Log.d("XServerDisplayActivity", "Scheduling secondary execution: " + secondaryExec + " with delay: " + execDelay);
@@ -550,9 +517,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         screenSize = container.getScreenSize();
         winHandler.setInputType((byte) container.getInputType());
         lc_all = container.getLC_ALL();
-//      isRelativeMouseMovement = container.isRelativeMouseMovement();
 
-        // Log the entire intent to verify the extras
         Intent intent = getIntent();
         Log.d("XServerDisplayActivity", "Intent Extras: " + intent.getExtras());
 
@@ -569,9 +534,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             String inputType = shortcut.getExtra("inputType");
             if (!inputType.isEmpty()) winHandler.setInputType(Byte.parseByte(inputType));
             String xinputDisabledString = shortcut.getExtra("disableXinput", "false");
-//                isRelativeMouseMovement = shortcut.getExtra("relativeMouseMovement", container.isRelativeMouseMovement() ? "1" : "0").equals("1") ? true : false;
             xinputDisabledFromShortcut = parseBoolean(xinputDisabledString);
-            // Pass the value to WinHandler
             winHandler.setXInputDisabled(xinputDisabledFromShortcut);
             String sharpnessEffect = shortcut.getExtra("sharpnessEffect", "None");
             if (!sharpnessEffect.equals("None")) {
@@ -587,7 +550,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (dxwrapper.equals("dxvk") || dxwrapper.equals("vkd3d")) {
             this.dxwrapperConfig = DXVKConfigDialog.parseConfig(dxwrapperConfig);
         }
-
 
 
         if (!wineInfo.isWin64()) {
@@ -608,7 +570,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         boolean[] winStarted = {false};
 
-        // Add the OnWindowModificationListener for dynamic workarounds
         xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
             @Override
             public void onUpdateWindowContent(Window window) {
@@ -637,15 +598,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
                 String cpuList = container.getCPUList(true);
 
-                // If a shortcut exists, let its setting override the container's default.
                 if (shortcut != null) {
                     cpuList = shortcut.getExtra("cpuList", container.getCPUList(true));
                 }
 
-                // Calculate the final mask from the determined CPU list.
                 short taskAffinityMask = (short) ProcessHelper.getAffinityMask(cpuList);
 
-                // Apply the affinity mask.
                 if (taskAffinityMask > 0) {
                     setProcessAffinity(window, taskAffinityMask);
                 }
@@ -689,20 +647,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             } catch (Exception e) {}
         }
 
-        // Check if a profile is defined by the shortcut
         String controlsProfile = shortcut != null ? shortcut.getExtra("controlsProfile", "") : "";
 
         Runnable runnable = () -> {
             setupUI();
             if (controlsProfile.isEmpty()) {
-                // No profile defined, run the simulated dialog confirmation for input controls
                 simulateConfirmInputControlsDialog();
             }
             Executors.newSingleThreadExecutor().execute(() -> {
 
                 setupWineSystemFiles();
                 extractArm64ecInputDLLs(); // REQUIRED: Uses updated xinput1_3 main.c from x86_64 build, prevents crashes with 3+ players, avoids need for input shim dlls.
-//                extractx86_64InputDlls(); // Not needed but just in case.
                 extractGraphicsDriverFiles();
                 changeWineAudioDriver();
 
@@ -722,7 +677,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
               runnable.run();
     }
 
-    // Method to parse container_id from .desktop file
     private int parseContainerIdFromDesktopFile(File desktopFile) {
         int containerId = 0;
         if (desktopFile.exists()) {
@@ -742,19 +696,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private boolean parseBoolean(String value) {
-        // Return true for "true", "1", "yes" (case-insensitive)
         if ("true".equalsIgnoreCase(value) || "1".equals(value) || "yes".equalsIgnoreCase(value)) {
             return true;
         }
-        // Return false for any other value, including "false", "0", "no"
         return false;
     }
 
 
-
-
-
-    // Inside XServerDisplayActivity class
     private void handleCapturedPointer(MotionEvent event) {
         boolean handled = false;
 
@@ -764,7 +712,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (pointerCaptureRequested && touchpadView != null) {
                 touchpadView.releasePointerCapture();
                 pointerCaptureRequested = false;
-//                Toast.makeText(this, "Capture released", Toast.LENGTH_SHORT).show();
             }
             onBackPressed();
             return;
@@ -850,7 +797,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 if (!hasWindowFocus()) { touchpadView.postDelayed(this, 50); return; }
                 if (!touchpadView.isAttachedToWindow()) { touchpadView.postDelayed(this, 50); return; }
 
-                // Make sure the view can take focus
                 touchpadView.setFocusableInTouchMode(true);
                 touchpadView.requestFocus();
 
@@ -871,14 +817,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
 
-
-
-    //    private void setCustomCursor() {
-//        View decorView = getWindow().getDecorView();
-//        Bitmap transparentCursorBitmap = BitmapFactory.decodeResource(getResources(), R.drawable.transparent_cursor);
-//        PointerIcon transparentCursorIcon = PointerIcon.create(transparentCursorBitmap, 0, 0);
-//        decorView.setPointerIcon(transparentCursorIcon);
-//    }
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -897,14 +835,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         boolean gyroEnabled = preferences.getBoolean("gyro_enabled", true);
 
         if (gyroEnabled) {
-            // Re-register the sensor listener when the activity is resumed
             sensorManager.registerListener(gyroListener, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
         }
 
         if (environment != null) {
             xServerView.onResume();
             environment.onResume();
-            // Proactive audio stream check
             ALSAServerComponent alsaComponent = environment.getComponent(ALSAServerComponent.class);
             if (alsaComponent != null) {
                 Log.d("XServerDisplayActivity", "onResume: Proactively checking audio stream health.");
@@ -922,13 +858,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         boolean gyroEnabled = preferences.getBoolean("gyro_enabled", true);
 
         if (gyroEnabled) {
-            // Unregister the sensor listener when the activity is paused
             sensorManager.unregisterListener(gyroListener);
         }
 
-        // Check if we are entering Picture-in-Picture mode
         if (!isInPictureInPictureMode()) {
-            // Only pause environment and xServerView if not in PiP mode
             if (environment != null) {
                 environment.onPause();
                 xServerView.onPause();
@@ -945,7 +878,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         long endTime = System.currentTimeMillis();
         long playtime = endTime - startTime;
 
-        // Ensure that playtime is not negative
         if (playtime < 0) {
             playtime = 0;
         }
@@ -953,12 +885,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         SharedPreferences.Editor editor = playtimePrefs.edit();
         String playtimeKey = shortcutName + "_playtime";
 
-        // Accumulate the playtime into totalPlaytime
         long totalPlaytime = playtimePrefs.getLong(playtimeKey, 0) + playtime;
         editor.putLong(playtimeKey, totalPlaytime);
         editor.apply();
 
-        // Reset startTime to the current time for the next interval
         startTime = System.currentTimeMillis();
     }
 
@@ -1005,7 +935,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             ProcessHelper.terminateAllWineProcesses();
             VirexonSessionService.stop(this);
 
-            // Finish the activity on the main UI thread
             runOnUiThread(() -> {
             preloaderDialog.close();
             AppUtils.restartApplication(getApplicationContext());
@@ -1019,7 +948,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         super.onStop();
         savePlaytimeData();
         handler.removeCallbacks(savePlaytimeRunnable);
-
 
 
     }
@@ -1058,7 +986,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
 
-    // Fields
     private static final String PREF_EXP_INPUT   = "drawer_exp_input";
     private static final String PREF_EXP_DISPLAY = "drawer_exp_display";
     private static final String PREF_EXP_SYSTEM  = "drawer_exp_system";
@@ -1241,7 +1168,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void expandGroup(Menu menu, int groupId, int headerId, int[] itemIds) {
-        // Show items first, then animate them in.
         applyGroup(menu, groupId, headerId, true);
         animateInGroupItems(itemIds);
     }
@@ -1250,7 +1176,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         RecyclerView rv = navRecycler();
         if (rv == null) { applyGroup(menu, groupId, headerId, false); return; }
 
-        // Find the currently visible rows for this group
         Set<CharSequence> titles = titlesForIds(menu, itemIds);
         List<View> rows = findVisibleRowsForTitles(titles);
         if (rows.isEmpty()) { applyGroup(menu, groupId, headerId, false); return; }
@@ -1265,7 +1190,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             final int startH = r.getHeight();
             if (startH <= 0) { if (--remaining[0] == 0) finishCollapse(menu, groupId, headerId, rv); continue; }
 
-            // Height animator
             ValueAnimator hAnim = ValueAnimator.ofInt(startH, 0);
             hAnim.addUpdateListener(a -> {
                 int h = (int) a.getAnimatedValue();
@@ -1274,7 +1198,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 r.setLayoutParams(lp);
             });
 
-            // Alpha + slight slide
             ObjectAnimator aAnim = ObjectAnimator.ofFloat(r, View.ALPHA, 1f, 0f);
             ObjectAnimator tAnim = ObjectAnimator.ofFloat(r, View.TRANSLATION_Y, 0f, endTrans);
 
@@ -1311,7 +1234,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         final Menu menu = navigationView.getMenu();
 
         switch (id) {
-            // ---- Section headers (toggle, do NOT close drawer) ----
             case R.id.header_input: {
                 boolean wasExpanded = expInput;
                 expInput = !expInput;
@@ -1349,7 +1271,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
 
 
-            // ---- Top-level quick actions ----
             case R.id.main_menu_relative_mouse:
                 isRelativeMouseMovement = !isRelativeMouseMovement;
                 container.setRelativeMouseMovement(isRelativeMouseMovement);
@@ -1392,7 +1313,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 drawerLayout.closeDrawers();
                 return true;
 
-            // ---- INPUT group ----
             case R.id.main_menu_input_controls:
                 showInputControlsDialog();
                 drawerLayout.closeDrawers();
@@ -1411,7 +1331,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 drawerLayout.closeDrawers();
                 return true;
 
-            // ---- DISPLAY group ----
             case R.id.main_menu_toggle_fullscreen:
                 renderer.toggleFullscreen();
                 touchpadView.toggleFullscreen();
@@ -1456,7 +1375,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 drawerLayout.closeDrawers();
                 return true;
 
-            // ---- SYSTEM group ----
             case R.id.main_menu_task_manager:
                 new TaskManagerDialog(this).show();
                 drawerLayout.closeDrawers();
@@ -1489,7 +1407,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         return true;
     }
-
 
 
     private void toggleSystemHud(boolean show) {
@@ -1610,7 +1527,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String wineVersion = container.getWineVersion();
         Log.d("XServerDisplayActivity", "arm64ec Input DLL Extraction Verification: Container Wine version: " + wineVersion);
 
-        // Check if the wineVersion string is not null and contains "arm64ec"
         if (wineVersion != null && wineVersion.contains("proton-9.0-arm64ec")) {
             File wineFolder = new File(imageFs.getWinePath() + "/lib/wine/");
             Log.d("XServerDisplayActivity", "Wine version contains arm64ec. Extracting input dlls to " + wineFolder.getPath());
@@ -1620,7 +1536,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
         else {
-            // Updated log message for clarity
             Log.d("XServerDisplayActivity", "Wine version is not arm64ec, skipping input dlls extraction.");
         }
     }
@@ -1700,18 +1615,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
 
-
         if (containerDataChanged) container.saveData();
     }
 
     private void setupXEnvironment() throws PackageManager.NameNotFoundException {
 
-        // Set environment variables
         envVars.put("LC_ALL", lc_all);
         envVars.put("MESA_DEBUG", "silent");
         envVars.put("MESA_NO_ERROR", "1");
         envVars.put("WINEPREFIX", imageFs.wineprefix);
-//        Log.d("Winetricks", "WINEPREFIX: " + imageFs.wineprefix);
 
         boolean enableWineDebug = preferences.getBoolean("enable_wine_debug", false);
         String wineDebugChannels = preferences.getString("wine_debug_channels", SettingsFragment.DEFAULT_WINE_DEBUG_CHANNELS);
@@ -1720,12 +1632,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 : "-all"
         );
 
-        // Clear any temporary directory
         String rootPath = imageFs.getRootDir().getPath();
         FileUtils.clear(imageFs.getTmpDir());
 
 
-        // Create the appropriate launcher based on the container type
         GuestProgramLauncherComponent guestProgramLauncherComponent;
 
         bionicLauncher = new BionicProgramLauncherComponent(
@@ -1736,10 +1646,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         guestProgramLauncherComponent = bionicLauncher;
         glibcLauncher = null; // We're not using glibc in this case
 
-        // Additional container checks and environment configuration
         if (container != null) {
             if (Byte.parseByte(startupSelection) == Container.STARTUP_SELECTION_AGGRESSIVE) {
-//                winHandler.killProcess("services.exe");
                 Log.d("XServerDisplayActivity", "Incorrect startup selection detected. Reverting to essential startup selection");
                 container.putExtra("startupSelection", String.valueOf(Container.STARTUP_SELECTION_ESSENTIAL));
                 container.saveData();
@@ -1747,20 +1655,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             bionicLauncher.setContainer(this.container);
             bionicLauncher.setWineInfo(this.wineInfo);
             boolean wow64Mode = container.isWoW64Mode();
-            // Construct the guest executable command
             String guestExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + getWineStartCommand();
-            // (Alternatively: "wine wineboot -u" or anything else you want)
 
-//            Log.d("Winetricks", "Guest executable: " + guestExecutable);
-
-            // Set up the guest program parameters
             guestProgramLauncherComponent.setWoW64Mode(wow64Mode);
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
-            // Merge in container’s environment variables
             envVars.putAll(container.getEnvVars());
 
-            // Merge in shortcut environment variables if present
             if (shortcut != null) envVars.putAll(shortcut.getExtra("envVars"));
 
             // If WINEESYNC is not defined, default to "1"
@@ -1768,14 +1669,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 envVars.put("WINEESYNC", "1");
             }
 
-            // Bind any drive paths the container defines
             ArrayList<String> bindingPaths = new ArrayList<>();
             for (String[] drive : container.drivesIterator()) {
                 bindingPaths.add(drive[1]);
             }
             guestProgramLauncherComponent.setBindingPaths(bindingPaths.toArray(new String[0]));
 
-            // Box86/64 presets from container or shortcut
             guestProgramLauncherComponent.setBox64Preset(
                     shortcut != null
                             ? shortcut.getExtra("box64Preset", container.getBox64Preset())
@@ -1793,7 +1692,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
 
-        // Merge overrideEnvVars if present
         if (overrideEnvVars != null) {
             envVars.putAll(overrideEnvVars);
             overrideEnvVars.clear(); // Clear overrideEnvVars as per smali logic
@@ -1813,7 +1711,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
 
-        // Create our overall XEnvironment with various components
         environment = new XEnvironment(this, imageFs);
         environment.addComponent(
                 new SysVSharedMemoryComponent(
@@ -1831,15 +1728,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         environment.addComponent(new NetworkInfoUpdateComponent());
 
-        // Audio driver logic
         if (audioDriver.equals("alsa") || audioDriver.equals("alsa-reflector")) {
             envVars.put("ANDROID_ALSA_SERVER", rootPath + UnixSocketConfig.ALSA_SERVER_PATH);
             envVars.put("ANDROID_ASERVER_USE_SHM", "true");
 
-            // Determine the mode based on the driver name
             boolean useReflector = audioDriver.equals("alsa-reflector");
 
-            // Add the component and pass the mode directly into the constructor
             environment.addComponent(
                     new ALSAServerComponent(
                             UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.ALSA_SERVER_PATH),
@@ -1856,7 +1750,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             );
         }
 
-        // RC (box86_64rc) file handling
         RCManager manager = new RCManager(this);
         manager.loadRCFiles();
         int rcfileId = shortcut == null
@@ -1868,20 +1761,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String str = rcfile == null ? "" : rcfile.generateBox86_64rc();
         FileUtils.writeString(file, str);
 
-        // Let Box64 inside Wine see this config
         envVars.put("BOX64_RCFILE", file.getAbsolutePath());
 
-        // Pass final envVars to the launcher
         guestProgramLauncherComponent.setEnvVars(envVars);
         guestProgramLauncherComponent.setTerminationCallback((status) -> finish());
 
-        // Add the launcher to our environment
         environment.addComponent(guestProgramLauncherComponent);
 
-        // Generate fexcore per app settings
         FEXCoreManager.createAppConfigFiles(this);
 
-        // Start all environment components (XServer, Audio, etc.)
         environment.startEnvironmentComponents();
         VirexonSessionService.onStopRequested = () -> runOnUiThread(this::exitApp);
         VirexonSessionService.start(
@@ -1890,14 +1778,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 container != null ? container.getName() : getString(R.string.session_notification_running)
         );
 
-        // (Optionally) run Winetricks after setup, if you wish
-        // runWinetricksAfterSetup();
 
-
-        // Start the WinHandler
         winHandler.start();
 
-        // Properly initialize the WineRequestHandler with all necessary context before starting it
         if (wineRequestHandler != null) {
             wineRequestHandler.setContainer(this.container);
             wineRequestHandler.setShortcut(this.shortcut);
@@ -1906,15 +1789,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             wineRequestHandler.start();
         }
 
-        // Clear envVars if needed
-        // envVars.clear();
 
-        // Reset dxwrapper config
         dxwrapperConfig = null;
 
 
     }
-
 
 
     private void createWineWrappers(Container container, ContentsManager contentsManager) {
@@ -1923,7 +1802,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String box64Path = imageFs.getRootDir().getPath() + "/usr/local/bin/box64";
         String usrLocalBin = imageFs.getRootDir().getPath() + "/usr/local/bin";
 
-        // Determine if the container is using a contents profile Wine version
         ContentProfile profile = contentsManager.getProfileByEntryName(container.getWineVersion());
         if (profile != null && profile.type == ContentProfile.ContentType.CONTENT_TYPE_WINE) {
             File profileInstallDir = contentsManager.getInstallDir(this, profile);
@@ -1934,23 +1812,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             wineLibPath = imageFs.getWinePath() + "/lib/wine";
         }
 
-        // Fetch stored environment variables
         Map<String, String> envVars = EnvironmentManager.getEnvVars();
 
-        // Build environment export section dynamically
         StringBuilder dynamicEnvExports = new StringBuilder("#!" + imageFs.getRootDir() + "/usr/bin/dash\n");
         for (Map.Entry<String, String> entry : envVars.entrySet()) {
             dynamicEnvExports.append("export ").append(entry.getKey()).append("=\"")
                     .append(entry.getValue().replace("\"", "\\\"")).append("\"\n");
         }
 
-        // Define the wine and wine64 wrappers to open explorer.exe with the desktop shell
         String wineExecContent = dynamicEnvExports.toString() +
                 "exec \"" + box64Path + "\" \"" + wineBinPath + "/wine\" explorer.exe /desktop=shell," + xServer.screenInfo + " \"$@\"";
         createWrapperScript(usrLocalBin + "/wine", wineExecContent);
         createWrapperScript(usrLocalBin + "/wine64", wineExecContent);
 
-        // Define the wineserver wrapper with a different exec command
         String wineserverContent = dynamicEnvExports.toString() +
                 "exec \"" + box64Path + "\" \"" + wineBinPath + "/wineserver\" \"$@\"";
         createWrapperScript(usrLocalBin + "/wineserver", wineserverContent);
@@ -1992,13 +1866,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
 
-        // Final update if there are remaining lines
         if (batchBuffer.length() > 0) {
             String logContent = String.join("\n", logBuffer);
             runOnUiThread(() -> outputView.setText(logContent));
         }
     }
-
 
 
     private void setupUI() {
@@ -2047,22 +1919,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             rootView.addView(frameRating);
         }
 
-        // Get the fullscreen stretched extra from the shortcut if available
         String shortcutFullscreenStretched = shortcut != null ? shortcut.getExtra("fullscreenStretched") : null;
 
-        // Proceed based on container and shortcut settings
         boolean shouldStretch = false;
 
         if (shortcut != null && shortcutFullscreenStretched != null) {
-            // Shortcut exists and has a valid setting
             shouldStretch = shortcutFullscreenStretched.equals("1");
         } else if (container != null && container.isFullscreenStretched()) {
-            // No shortcut or shortcut doesn't override, use the container's setting
             shouldStretch = true;
         }
 
         if (shouldStretch) {
-            // Toggle fullscreen mode based on the final decision
             renderer.toggleFullscreen();
             touchpadView.toggleFullscreen();
         }
@@ -2120,7 +1987,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
 
-
     private ActivityResultLauncher<Intent> controlsEitorActivityResultLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
@@ -2153,10 +2019,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         for (int i = 0; i < viewGroup.getChildCount(); i++) {
             View child = viewGroup.getChildAt(i);
             if (child instanceof ViewGroup) {
-                // If the child is a ViewGroup, recursively apply the color
                 setTextColorForDialog((ViewGroup) child, color);
             } else if (child instanceof TextView) {
-                // If the child is a TextView, set its text color
                 ((TextView) child).setTextColor(color);
             }
         }
@@ -2172,7 +2036,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         dialog.getWindow().setBackgroundDrawableResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sProfile.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
-        // Set text color for all TextViews in the dialog to white or black based on dark mode
         int textColor = ContextCompat.getColor(this, isDarkMode ? R.color.white : R.color.black);
         ViewGroup dialogViewGroup = (ViewGroup) dialog.getWindow().getDecorView().findViewById(android.R.id.content);
         setTextColorForDialog(dialogViewGroup, textColor);
@@ -2269,7 +2132,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void simulateConfirmInputControlsDialog() {
-        // Simulate setting the relative mouse movement and touchscreen controls from preferences
 
         boolean isShowTouchscreenControls = preferences.getBoolean("show_touchscreen_controls_enabled", false); // default is false (hidden)
         inputControlsView.setShowTouchscreenControls(isShowTouchscreenControls);
@@ -2277,25 +2139,20 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", false);
         boolean isHapticsEnabled = preferences.getBoolean("touchscreen_haptics_enabled", false);
 
-        // Apply these settings as if the user confirmed the dialog
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("touchscreen_timeout_enabled", isTimeoutEnabled);
         editor.putBoolean("touchscreen_haptics_enabled", isHapticsEnabled);
         editor.apply();
 
-        // If no profile is selected, hide the controls
         int selectedProfileIndex = preferences.getInt("selected_profile_index", -1); // Default to -1 for no profile
 
         if (selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.getProfiles().size()) {
-            // A profile is selected, show the controls
             ControlsProfile profile = inputControlsManager.getProfiles().get(selectedProfileIndex);
             showInputControls(profile);
         } else {
-            // No profile selected, ensure the controls are hidden
             hideInputControls();
         }
 
-        // Timeout logic should only apply if the controls are visible
         if (isTimeoutEnabled && inputControlsView.getVisibility() == View.VISIBLE) {
             startTouchscreenTimeout(); // Start timeout if enabled and controls are visible
         } else {
@@ -2310,21 +2167,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", false);
 
         if (isTimeoutEnabled) {
-            // Show controls initially and set up touch event listeners
             inputControlsView.setVisibility(View.VISIBLE);
             Log.d("XServerDisplayActivity", "Timeout is enabled, setting up timeout logic.");
 
-            // Attach the OnTouchListener to reset the timeout on touch events
             touchpadView.setOnTouchListener((v, event) -> {
                 int action = event.getAction();
                 if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                    // Reset the timeout on any touch event
-                    //Log.d("XServerDisplayActivity", "Touch detected, resetting timeout.");
-
-                    // Keep the controls visible
                     inputControlsView.setVisibility(View.VISIBLE);
 
-                    // Remove any pending hide callbacks and reset the timeout
                     timeoutHandler.removeCallbacks(hideControlsRunnable);
                     timeoutHandler.postDelayed(hideControlsRunnable, 5000); // Reset timeout
                 }
@@ -2332,11 +2182,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 return false; // Allow the touch event to propagate
             });
 
-            // Reset the timeout when the controls are initially displayed
             timeoutHandler.removeCallbacks(hideControlsRunnable);
             timeoutHandler.postDelayed(hideControlsRunnable, 5000); // Hide after 5 seconds of inactivity
         } else {
-            // If timeout is disabled, keep the controls always visible
             Log.d("XServerDisplayActivity", "Timeout is disabled, controls will stay visible.");
 
             inputControlsView.setVisibility(View.VISIBLE); // Ensure controls are visible
@@ -2355,14 +2203,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         inputControlsView.invalidate();
 
-        // If the selected profile is a virtual gamepad, we must enable the P1 slot.
         if (profile.isVirtualGamepad()) {
             ControllerManager controllerManager = ControllerManager.getInstance();
             // Ensure Player 1 slot is enabled so a vjoy device is created for it.
             controllerManager.setSlotEnabled(0, true);
             // Clear any physical device from P1 to prevent conflicts.
             controllerManager.unassignSlot(0);
-            // Update its internal state.
             if (winHandler != null) {
                 winHandler.refreshControllerMappings();
             }
@@ -2379,12 +2225,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchpadView.setPointerButtonRightEnabled(true);
 
         ControlsProfile hiddenProfile = inputControlsView.getProfile();
-        // If the profile we are hiding was a virtual gamepad...
         if (hiddenProfile != null && hiddenProfile.isVirtualGamepad()) {
             ControllerManager controllerManager = ControllerManager.getInstance();
-            // ...and if no physical controller is assigned to P1...
             if (controllerManager.getAssignedDeviceForSlot(0) == null) {
-                // ...then disable the slot so we don't have an orphaned vjoy device.
                 controllerManager.setSlotEnabled(0, false);
             }
         }
@@ -2418,7 +2261,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
 
-
         boolean useDRI3 = preferences.getBoolean("use_dri3", true);
         if (!useDRI3) {
             envVars.put("MESA_VK_WSI_DEBUG", "sw");
@@ -2431,33 +2273,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         envVars.put("GALLIUM_DRIVER", "zink");
         envVars.put("LIBGL_KOPPER_DISABLE", "true");
 
-//        if (firstTimeBoot) {
-//            Log.d("XServerDisplayActivity", "First time container boot, re-extracting wrapper");
-//            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/wrapper" + ".tzst", rootDir);
-//            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/extra_libs" + ".tzst", rootDir);
-//        }
-
-        // 1. Get the main WRAPPER selection (e.g., "Wrapper-v2") from the class field.
         String mainWrapperSelection = this.graphicsDriver;
 
-        // 2. Get the WRAPPER that was last saved to the container's settings.
         String lastInstalledMainWrapper = container.getExtra("lastInstalledMainWrapper");
 
-        // 3. Check if we need to extract a new wrapper file.
         if (firstTimeBoot || !mainWrapperSelection.equals(lastInstalledMainWrapper)) {
-            // We only extract if the selection is actually a wrapper file.
             if (mainWrapperSelection.toLowerCase().startsWith("wrapper")) {
                 String assetPath = "graphics_driver/" + mainWrapperSelection.toLowerCase() + ".tzst";
                 Log.d("GraphicsDriverExtraction", "WRAPPER selection changed or first boot. Extracting: " + assetPath);
                 boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, assetPath, rootDir);
                 if (success) {
-                    // After success, save the new version so we don't re-extract next time.
                     container.putExtra("lastInstalledMainWrapper", mainWrapperSelection);
                     container.saveData();
                 }
             }
 
-            // 4. Extract common libraries, but only when the container is first created.
             if (firstTimeBoot) {
                 Log.d("XServerDisplayActivity", "First time container boot, extracting extra_libs.tzst");
                 TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/extra_libs.tzst", rootDir);
@@ -2508,11 +2338,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         dialog.show();
     }
 
-//    @Override
-//    public boolean dispatchGenericMotionEvent(MotionEvent event) {
-//        return !winHandler.onGenericMotionEvent(event) && !touchpadView.onExternalMouseEvent(event) && super.dispatchGenericMotionEvent(event);
-//    }
-
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         // If we hold capture, captured events will come through the listener/Activity.
@@ -2536,7 +2361,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
 
-        // Handle the PlayStation or Xbox Home button to open the drawer
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE || event.getKeyCode() == KeyEvent.KEYCODE_HOME) {
                 openXServerDrawer(); // Method to open the XServer drawer
@@ -2545,16 +2369,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            // Release pointer capture when Volume Down key is pressed
             if (touchpadView != null && pointerCaptureRequested) {
                 touchpadView.releasePointerCapture();
                 touchpadView.setOnCapturedPointerListener(null);
                 pointerCaptureRequested = false;
 
-                // Show toast message for pointer release
                 showToast(this, "Pointer capture released for 10 seconds");
 
-                // Schedule recapture after 10 seconds
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (touchpadView != null) {
                         touchpadView.requestPointerCapture();
@@ -2567,7 +2388,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                         });
                         pointerCaptureRequested = true;
 
-                        // Show toast message for pointer recapture
                         showToast(this, "Pointer re-captured. If not working, press again to release and re-capture");
                     }
                 }, RECAPTURE_DELAY_MS);
@@ -2576,18 +2396,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
 
-        // Check if the floating view is visible and forward the key event to it**
-//        if (winetricksFloatingView != null && winetricksFloatingView.getVisibility() == View.VISIBLE) {
-//            if (winetricksFloatingView.dispatchKeyEvent(event)) {
-//                return true; // Indicate the floating view handled the event
-//            }
-//        }
-
-        // Fallback to existing input handling
         return (!inputControlsView.onKeyEvent(event) && !winHandler.onKeyEvent(event) && xServer.keyboard.onKeyEvent(event)) ||
                 (!ExternalController.isGameController(event.getDevice()) && super.dispatchKeyEvent(event));
     }
-
 
 
     public InputControlsView getInputControlsView() {
@@ -2612,7 +2423,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         FileUtils.symlink(".."+FileUtils.toRelativePath(rootDir.getPath(), containerPatternDir.getPath()), linkFile.getPath());
 
         GuestProgramLauncherComponent guestProgramLauncherComponent = environment.getComponent(GuestProgramLauncherComponent.class);
-//        guestProgramLauncherComponent.setGuestExecutable(wineInfo.getExecutable(this, false)+" explorer /desktop=shell,"+Container.DEFAULT_SCREEN_SIZE+" winecfg");
         guestProgramLauncherComponent.setGuestExecutable("wineboot -u explorer /desktop=shell,"+Container.DEFAULT_SCREEN_SIZE+" winecfg");
 
         preloaderDialog = new PreloaderDialog(this);
@@ -2812,10 +2622,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private String getWineStartCommand() {
-        // Initialize overrideEnvVars if not already done
         EnvVars envVars = getOverrideEnvVars();
 
-        // Define default arguments
         String args = "";
 
         if (shortcut != null) {
@@ -2839,7 +2647,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 args += "/dir " + StringUtils.escapeDOSPath(exeDir) + " \"" + filename + "\"" + execArgs;
             }
         } else {
-            // Append EXTRA_EXEC_ARGS from overrideEnvVars if it exists
             if (envVars.has("EXTRA_EXEC_ARGS")) {
                 args += " " + envVars.get("EXTRA_EXEC_ARGS");
                 envVars.remove("EXTRA_EXEC_ARGS"); // Remove the key after use
@@ -2847,7 +2654,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 args += "\"wfm.exe\"";
             }
         }
-        // Construct the final command
         String command = "winhandler.exe " + args;
 
         return command;
@@ -2858,9 +2664,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (shortcut != null) {
             filename = FileUtils.getName(shortcut.path);
         }
-//        else if (isGenerateWineprefix()) {
-//            filename = "wineboot.exe";
-//        }
         else
             filename = "wfm.exe";
         return filename;
@@ -2963,10 +2766,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
 
     private void setupAudioDeviceListener() {
-        // Get the Android AudioManager system service
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
-        // Create the callback instance
         audioDeviceCallback = new AudioDeviceCallback() {
             @Override
             public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
@@ -2991,7 +2792,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         };
 
-        // Register the callback with the system.
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, new Handler(Looper.getMainLooper()));
     }
 }

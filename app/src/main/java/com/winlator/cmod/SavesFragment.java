@@ -70,7 +70,6 @@ public class SavesFragment extends Fragment {
         setHasOptionsMenu(true);
         containerManager = new ContainerManager(getContext());
 
-        // Initialize isDarkMode based on shared preferences or theme
         isDarkMode = PreferenceManager.getDefaultSharedPreferences(getContext())
                 .getBoolean("dark_mode", true);
     }
@@ -112,7 +111,6 @@ public class SavesFragment extends Fragment {
     @Override
     public boolean onOptionsItemSelected(MenuItem menuItem) {
         if (menuItem.getItemId() == R.id.saves_menu_add) {
-            // SaveSettingsDialog or similar logic for adding a new save
             return true;
         } else if (menuItem.getItemId() == R.id.saves_menu_import) {
             selectArchiveForImport();
@@ -128,7 +126,6 @@ public class SavesFragment extends Fragment {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(intent, REQUEST_CODE_IMPORT_ARCHIVE);
     }
-
 
 
     @Override
@@ -169,7 +166,6 @@ public class SavesFragment extends Fragment {
                 })
                 .create();
 
-        // Apply background based on isDarkMode
         if (isDarkMode) {
             dialog.getWindow().setBackgroundDrawableResource(R.drawable.content_dialog_background_dark);
         } else {
@@ -195,7 +191,6 @@ public class SavesFragment extends Fragment {
                     return;
                 }
 
-                // Use TarCompressorUtils to extract the archive
                 boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, getContext(), archiveUri, tempDir);
                 if (!success) {
                     AppUtils.showToast(getContext(), "Failed to decompress archive.");
@@ -203,7 +198,6 @@ public class SavesFragment extends Fragment {
                     return;
                 }
 
-                // Navigate to the extracted directory, assuming there's only one directory inside tempDir
                 File[] extractedFiles = tempDir.listFiles();
                 if (extractedFiles == null || extractedFiles.length != 1 || !extractedFiles[0].isDirectory()) {
                     AppUtils.showToast(getContext(), "Unexpected archive structure.");
@@ -213,7 +207,6 @@ public class SavesFragment extends Fragment {
 
                 File extractedDir = extractedFiles[0]; // This is the "temp_<savename>_<timestamp>" directory
 
-                // Find the JSON file within the extracted directory
                 File[] jsonFiles = extractedDir.listFiles((dir, name) -> name.endsWith(".json"));
                 if (jsonFiles == null || jsonFiles.length != 1) {
                     AppUtils.showToast(getContext(), "JSON file not found in the archive.");
@@ -230,10 +223,8 @@ public class SavesFragment extends Fragment {
 
                 getActivity().runOnUiThread(() -> showContainerSelectionDialog((selectedContainer) -> {
                     try {
-                        // Adjust the save path based on the selected container
                         File destRootDir = new File(selectedContainer.getRootDir(), ".wine/drive_c");
 
-                        // Ensure savePath starts relative to drive_c
                         String relativeSavePath;
                         int driveCIndex = savePath.indexOf("drive_c");
                         if (driveCIndex != -1) {
@@ -244,14 +235,12 @@ public class SavesFragment extends Fragment {
 
                         File destSaveDir = new File(destRootDir, relativeSavePath);
 
-                        // Ensure the full directory structure exists
                         if (!destSaveDir.getParentFile().exists() && !destSaveDir.getParentFile().mkdirs()) {
                             AppUtils.showToast(getContext(), "Failed to create directories for save path.");
                             preloaderDialog.closeOnUiThread();
                             return;
                         }
 
-                        // Copy the contents of the extracted directory to the correct location
                         File saveDirectoryToCopy = new File(extractedDir, new File(savePath).getName());
                         if (!FileUtils.copy(saveDirectoryToCopy, destSaveDir)) {
                             AppUtils.showToast(getContext(), "Failed to copy save files.");
@@ -259,7 +248,6 @@ public class SavesFragment extends Fragment {
                             return;
                         }
 
-                        // Create the new save with the adjusted path
                         saveManager.addSave(title, destSaveDir.getAbsolutePath(), selectedContainer);
 
                         AppUtils.showToast(getContext(), "Save imported successfully.");
@@ -271,7 +259,6 @@ public class SavesFragment extends Fragment {
                         preloaderDialog.closeOnUiThread();
                     }
                 }, () -> {
-                    // Handle user canceling the container selection
                     preloaderDialog.closeOnUiThread();
                 }));
             } catch (Exception e) {
@@ -281,8 +268,6 @@ public class SavesFragment extends Fragment {
             }
         }).start();
     }
-
-
 
 
     public void refreshSavesList() {
@@ -296,7 +281,7 @@ public class SavesFragment extends Fragment {
             private final ImageButton menuButton;
             private final ImageView imageView;
             private final TextView title;
-            private final TextView containerName; // New TextView for container name
+            private final TextView containerName;
 
             private ViewHolder(View view) {
                 super(view);
@@ -321,7 +306,7 @@ public class SavesFragment extends Fragment {
             final Save item = data.get(position);
             holder.imageView.setImageResource(R.drawable.icon_save);
             holder.title.setText(item.getTitle());
-            holder.containerName.setText(item.container != null ? item.container.getName() : ""); // Set container name
+            holder.containerName.setText(item.container != null ? item.container.getName() : "");
             holder.menuButton.setOnClickListener((view) -> showListItemMenu(view, item));
         }
 
@@ -338,7 +323,6 @@ public class SavesFragment extends Fragment {
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
                 switch (menuItem.getItemId()) {
                     case R.id.save_edit:
-                        // Delegate to MainActivity to handle showing SaveEditDialog
                         ((MainActivity) getActivity()).showSaveEditDialog(save);
                         return true;
                     case R.id.save_transfer:
@@ -362,13 +346,13 @@ public class SavesFragment extends Fragment {
 
         private File getExportDirectory() {
             File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            File winlatorSavesDir = new File(downloadsDir, "Winlator/Saves");
+            File virexonSavesDir = new File(downloadsDir, "Virexon/Saves");
 
-            if (!winlatorSavesDir.exists()) {
-                winlatorSavesDir.mkdirs();
+            if (!virexonSavesDir.exists()) {
+                virexonSavesDir.mkdirs();
             }
 
-            return winlatorSavesDir;
+            return virexonSavesDir;
         }
 
         private void exportSave(Save save, boolean shareAfterExport) {
@@ -389,7 +373,7 @@ public class SavesFragment extends Fragment {
                         return;
                     }
 
-                    File exportDirectory = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Winlator/Saves");
+                    File exportDirectory = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Virexon/Saves");
                     if (!exportDirectory.exists() && !exportDirectory.mkdirs()) {
                         AppUtils.showToast(getContext(), "Failed to create export directory.");
                         return;
@@ -405,7 +389,6 @@ public class SavesFragment extends Fragment {
                         return;
                     }
 
-                    // Copy the .json file and the save directory to the temp directory
                     File copiedJsonFile = new File(tempExportDir, saveJsonFile.getName());
                     if (!FileUtils.copy(saveJsonFile, copiedJsonFile)) {
                         AppUtils.showToast(getContext(), "Failed to copy .json file.");
@@ -418,11 +401,9 @@ public class SavesFragment extends Fragment {
                         return;
                     }
 
-                    // Compress the temp directory itself, which now contains the JSON file and save directory
                     TarCompressorUtils.compress(TarCompressorUtils.Type.XZ, tempExportDir, exportFile, 3, null);
 
 
-                    // Clean up the temporary directory
                     FileUtils.delete(tempExportDir);
 
                     AppUtils.showToast(getContext(), "Save exported to " + exportFile.getAbsolutePath());
@@ -441,17 +422,14 @@ public class SavesFragment extends Fragment {
         }
 
 
-
         private void makeFileVisible(File file) {
             // Force a media scan so the file becomes visible to other apps
             MediaScannerConnection.scanFile(getContext(),
                     new String[]{file.getAbsolutePath()},
                     null, // MIME type can be null
                     (path, uri) -> {
-                        // Scan complete, file should be visible now
                     });
 
-            // Set file permissions for other apps
             file.setReadable(true, false);
             file.setWritable(true, false);
         }
@@ -459,7 +437,7 @@ public class SavesFragment extends Fragment {
         private void shareExportedFile(File exportFile) {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("application/octet-stream"); // More general MIME type
-            Uri fileUri = FileProvider.getUriForFile(getContext(), "com.winlator.fileprovider", exportFile);
+            Uri fileUri = FileProvider.getUriForFile(getContext(), requireContext().getPackageName() + ".tileprovider", exportFile);
             shareIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
@@ -501,10 +479,7 @@ public class SavesFragment extends Fragment {
     }
 
 
-
-
         private void showTransferDialog(Save save) {
-            // Create a simple dialog with a Spinner for selecting a container
             View dialogView = LayoutInflater.from(getContext()).inflate(R.layout.container_selection_dialog, null);
             Spinner spinner = dialogView.findViewById(R.id.spinner_container_selection);
 
@@ -525,13 +500,11 @@ public class SavesFragment extends Fragment {
         }
 
         private void transferSaveFiles(Save save, Container container) {
-            // Clone the save directory to the container's directory
             File sourceDir = new File(save.path);
             File targetDir = new File(container.getRootDir(), "xuser-" + container.id);
 
             boolean success = FileUtils.copy(sourceDir, targetDir);
             if (success) {
-                // Optionally, notify the user of the successful transfer
                 AppUtils.showToast(getContext(), R.string.transfer_complete);
             } else {
                 AppUtils.showToast(getContext(), R.string.transfer_failed);

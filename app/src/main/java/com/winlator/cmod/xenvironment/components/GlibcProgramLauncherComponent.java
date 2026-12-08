@@ -42,7 +42,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
     private String box64Version;
 
 
-
     public GlibcProgramLauncherComponent(ContentsManager contentsManager, ContentProfile wineProfile, Shortcut shortcut) {
         this.contentsManager = contentsManager;
         this.wineProfile = wineProfile;
@@ -52,7 +51,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
     @Override
     public void start() {
         synchronized (lock) {
-            // Proceed with other startup tasks
             extractBox86_64Files();
             checkCurlDependencies();
             pid = execGuestProgram();
@@ -60,78 +58,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
     }
 
 
-//    private void executeCurlInBackground() {
-//        String curlPath = environment.getImageFs().getRootDir().getPath() + "/usr/bin/vk_instance_debugger";
-////        String[] command = {curlPath, "--help"};
-//        String[] command = {
-//                "/data/user/0/com.winlator/files/imagefs/usr/lib/ld-linux-aarch64.so.1",
-//                "--library-path", "/data/user/0/com.winlator/files/imagefs/usr/lib",
-//                "/data/user/0/com.winlator/files/imagefs/usr/bin/vk_instance_debugger", "--help"
-//        };
-//
-//
-//        EnvVars envVars = new EnvVars();
-//        envVars.put("LD_LIBRARY_PATH", environment.getImageFs().getRootDir().getPath() + "/usr/lib");
-//
-//        new Thread(() -> {
-//            StringBuilder output = new StringBuilder("Running curl in the background...\n");
-//
-//            try {
-//                java.lang.Process process = Runtime.getRuntime().exec(command, envVars.toStringArray(), new File(environment.getImageFs().getRootDir().getPath()));
-//                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-//                BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-//
-//                String line;
-//                while ((line = reader.readLine()) != null) {
-//                    output.append(line).append("\n");
-//                }
-//                while ((line = errorReader.readLine()) != null) {
-//                    output.append(line).append("\n");
-//                }
-//
-//                int exitCode = process.waitFor();
-//                output.append("Curl finished with exit code: ").append(exitCode).append("\n");
-//            } catch (Exception e) {
-//                output.append("Error running curl: ").append(e.getMessage()).append("\n");
-//            }
-//
-//            Log.d("CurlOutput", output.toString());
-//        }).start();
-//    }
-//
-//    public void runWithoutBox64(String programPath) {
-//        String[] command = {programPath, "--help"};  // Example to run `curl --help`
-//
-//        EnvVars envVars = new EnvVars();
-//        envVars.put("LD_LIBRARY_PATH", environment.getImageFs().getRootDir().getPath() + "/usr/lib");
-//
-//        new Thread(() -> {
-//            StringBuilder output = new StringBuilder("Running program without Box64...\n");
-//
-//            try {
-//                java.lang.Process process = Runtime.getRuntime().exec(command, envVars.toStringArray(), new File(environment.getImageFs().getRootDir().getPath()));
-//                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-//                BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-//
-//                String line;
-//                while ((line = reader.readLine()) != null) {
-//                    output.append(line).append("\n");
-//                }
-//                while ((line = errorReader.readLine()) != null) {
-//                    output.append(line).append("\n");
-//                }
-//
-//                int exitCode = process.waitFor();
-//                output.append("Program finished with exit code: ").append(exitCode).append("\n");
-//            } catch (Exception e) {
-//                output.append("Error running program: ").append(e.getMessage()).append("\n");
-//            }
-//
-//            Log.d("ProgramOutput", output.toString());
-//        }).start();
-//    }
-//
-//
     private String checkCurlDependencies() {
         String curlPath = environment.getImageFs().getRootDir().getPath() + "/usr/lib/libXau.so";
         String lddCommand = "ldd " + curlPath;
@@ -227,63 +153,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
         this.box64Preset = box64Preset;
     }
 
-//    private int execGuestProgram() {
-//        Context context = environment.getContext();
-//        ImageFs imageFs = environment.getImageFs();
-//        File rootDir = imageFs.getRootDir();
-//
-//        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-//        boolean enableBox86_64Logs = preferences.getBoolean("enable_box86_64_logs", false);
-//
-//        EnvVars envVars = new EnvVars();
-//        if (!wow64Mode) addBox86EnvVars(envVars, enableBox86_64Logs);
-//        addBox64EnvVars(envVars, enableBox86_64Logs);
-//        envVars.put("HOME", imageFs.home_path);
-//        envVars.put("USER", ImageFs.USER);
-//        envVars.put("TMPDIR", imageFs.getRootDir().getPath() + "/tmp");
-//        envVars.put("DISPLAY", ":0");
-//
-//        String winePath = wineProfile == null ? imageFs.getWinePath() + "/bin"
-//                : ContentsManager.getSourceFile(context, wineProfile, wineProfile.wineBinPath).getAbsolutePath();
-//        envVars.put("PATH", winePath + ":" +
-//                imageFs.getRootDir().getPath() + "/usr/bin:" +
-//                imageFs.getRootDir().getPath() + "/usr/local/bin");
-//
-//        envVars.put("LD_LIBRARY_PATH", imageFs.getRootDir().getPath() + "/usr/lib");
-//        envVars.put("BOX64_LD_LIBRARY_PATH", imageFs.getRootDir().getPath() + "/usr/lib/x86_64-linux-gnu");
-//        envVars.put("ANDROID_SYSVSHM_SERVER", imageFs.getRootDir().getPath() + UnixSocketConfig.SYSVSHM_SERVER_PATH);
-//        envVars.put("FONTCONFIG_PATH", imageFs.getRootDir().getPath() + "/usr/etc/fonts");
-//
-////        File libMangoHud = new File(imageFs.getRootDir(), "usr/lib/mangohud/libMangoHud.so");
-////        if (libMangoHud.exists()) {
-////            libMangoHud.setExecutable(true, false); // Set execute permissions for all users
-////        }
-//
-//
-//        if ((new File(imageFs.getGlibc64Dir(), "libandroid-sysvshm.so")).exists() ||
-//                (new File(imageFs.getGlibc32Dir(), "libandroid-sysvshm.so")).exists())
-//            envVars.put("LD_PRELOAD", "libandroid-sysvshm.so");
-//        if (this.envVars != null) envVars.putAll(this.envVars);
-//
-//        String command = rootDir.getPath() + "/usr/local/bin/box64 ";
-//
-//        // Set execute permissions for box64 just in case
-//        File box64File = new File(rootDir, "/usr/local/bin/box64");
-//        if (box64File.exists()) {
-//            FileUtils.chmod(box64File, 0755);
-//        }
-//
-//        command += guestExecutable;
-//
-//        Log.d("LD_LIBRARY_PATH", envVars.get("LD_LIBRARY_PATH"));
-//
-//        return ProcessHelper.exec(command, envVars.toStringArray(), rootDir, (status) -> {
-//            synchronized (lock) {
-//                pid = -1;
-//            }
-//            if (terminationCallback != null) terminationCallback.call(status);
-//        });
-//    }
 
     private int execGuestProgram() {
         Context context = environment.getContext();
@@ -297,13 +166,11 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
 
         checkXServerConnectionUnixSocket();
 
-        // Add the Box86 and Box64 environment variables depending on the mode
         if (!wow64Mode) {
             addBox86EnvVars(envVars, enableBox86_64Logs);
         }
         addBox64EnvVars(envVars, enableBox86_64Logs);
 
-        // Setting up essential environment variables for Wine
         envVars.put("HOME", imageFs.home_path);
         envVars.put("USER", ImageFs.USER);
         envVars.put("TMPDIR", rootDir.getPath() + "/usr/tmp");
@@ -321,22 +188,18 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
         envVars.put("ANDROID_SYSVSHM_SERVER", rootDir.getPath() + UnixSocketConfig.SYSVSHM_SERVER_PATH);
         envVars.put("FONTCONFIG_PATH", imageFs.getEtcDir() + "/fonts");
 
-        // Check for specific shared memory libraries
         if ((new File(imageFs.getLibDir(), "libandroid-sysvshm.so")).exists()) {
             envVars.put("LD_PRELOAD", imageFs.getLibDir() + "/libandroid-sysvshm.so");
         }
 
-        envVars.put("XAUTHORITY","/data/user/0/com.winlator/files/imagefs/home/xuser/.Xauthority");
+        envVars.put("XAUTHORITY", rootDir.getPath() + "/home/xuser/.Xauthority");
 
-        // Merge any additional environment variables from external sources
         if (this.envVars != null) {
             envVars.putAll(this.envVars);
         }
 
-        // Construct the command for Box64 with the guest executable
         String command = rootDir.getPath() + "/usr/local/bin/box64 " + guestExecutable;
 
-        // Set execute permissions for box64 if necessary
         File box64File = new File(rootDir, "/usr/local/bin/box64");
         if (box64File.exists()) {
             FileUtils.chmod(box64File, 0755);
@@ -365,9 +228,7 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
 
 
         String box86Version = preferences.getString("box86_version", DefaultVersion.BOX86);
-//        String box64Version = preferences.getString("box64_version", DefaultVersion.BOX64);
 
-        // Fallback to default if the shared preference is not set or is empty
         box64Version = preferences.getString("box64_version", DefaultVersion.BOX64);
         if (box64Version == null || box64Version.isEmpty()) {
             box64Version = DefaultVersion.BOX64; // Assign the default version directly
@@ -410,7 +271,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
             preferences.edit().putString("current_box64_version", box64Version).apply();
         }
 
-        // Set execute permissions for box64 just in case
         File box64File = new File(rootDir, "/usr/local/bin/box64");
         if (box64File.exists()) {
             FileUtils.chmod(box64File, 0755);
@@ -464,7 +324,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
 
         envVars.put("PATH", imageFs.getRootDir().getPath() + "/usr/bin:/usr/local/bin:" + imageFs.getWinePath() + "/bin");
 
-        // Execute the command and capture its output
         try {
             java.lang.Process process = Runtime.getRuntime().exec(command, envVars.toStringArray(), imageFs.getRootDir());
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
@@ -498,22 +357,16 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
         envVars.put("DISPLAY", ":0");
         envVars.put("PATH", rootDir.getPath() + "/usr/bin:" + rootDir.getPath() + "/usr/local/bin:" + imageFs.getWinePath() + "/bin");
         envVars.put("WINEPREFIX", imageFs.home_path + "/.wine");
-        // Include other necessary environment variables
 
-        // Ensure winetricks is executable
         File winetricksFile = new File(rootDir, "/usr/bin/winetricks");
         if (winetricksFile.exists()) {
             winetricksFile.setExecutable(true);
         } else {
-            // Handle error: winetricks not found
         }
 
-        // Build the command to execute winetricks
         String command = rootDir.getPath() + "/usr/bin/winetricks " + arguments;
 
-        // Execute the command
         ProcessHelper.exec(command, envVars.toStringArray(), rootDir, (status) -> {
-            // Callback after execution
             if (callback != null) {
                 callback.call(status);
             }
@@ -526,16 +379,13 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
             return; // Exit if wineserver is already running
         }
 
-        // Define the command for wineserver
         String command = environment.getImageFs().getWinePath() + "/bin/wineserver";
 
-        // Set up environment variables
         EnvVars envVars = new EnvVars();
         envVars.put("HOME", environment.getImageFs().home_path);
         envVars.put("DISPLAY", ":0");
         envVars.put("WINEPREFIX", environment.getImageFs().home_path + "/.wine");
 
-        // Run wineserver as a persistent process
         pid = ProcessHelper.exec(command, envVars.toStringArray(), environment.getImageFs().getRootDir(), null);
         Log.d("GlibcProgramLauncherComponent", "Started wineserver with PID: " + pid);
     }
@@ -546,7 +396,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
             return; // Exit if wineserver is not running
         }
 
-        // Kill wineserver process
         Process.killProcess(pid);
         pid = -1; // Reset pid to indicate wineserver has been stopped
         Log.d("GlibcProgramLauncherComponent", "Stopped wineserver.");
@@ -557,7 +406,6 @@ public class GlibcProgramLauncherComponent extends GuestProgramLauncherComponent
         startWineServer(); // Start wineserver again
         Log.d("GlibcProgramLauncherComponent", "wineserver restarted.");
     }
-
 
 
     private void checkXServerConnectionUnixSocket() {

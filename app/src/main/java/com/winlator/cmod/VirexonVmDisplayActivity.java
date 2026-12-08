@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
@@ -17,6 +18,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -24,6 +26,8 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -47,14 +51,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import dev.kryvanta.virexon.VirexonTelemetry;
 import dev.kryvanta.virexon.display.ExternalDisplayHelper;
 import dev.kryvanta.virexon.display.VirexonVmPresentation;
+import dev.kryvanta.virexon.display.VmExternalTrackpadView;
 import dev.kryvanta.virexon.display.VmSurfaceRenderer;
 import dev.kryvanta.virexon.vm.QemuProcessRunner;
 import dev.kryvanta.virexon.vm.QemuQmpClient;
 import dev.kryvanta.virexon.vm.QemuRuntimeInstaller;
 import dev.kryvanta.virexon.vm.RfbVncClient;
 import dev.kryvanta.virexon.vm.VirexonVirtualizationProbe;
+import dev.kryvanta.virexon.vm.VmH264Encoder;
 import dev.kryvanta.virexon.vm.VmLaptopWebServer;
+import dev.kryvanta.virexon.vm.VmMdnsAdvertiser;
 import dev.kryvanta.virexon.vm.VmPulseAudioBridge;
+import dev.kryvanta.virexon.vm.VmQrCode;
 import dev.kryvanta.virexon.vm.VmUriPathResolver;
 import dev.kryvanta.virexon.vm.VmWebDavServer;
 import dev.kryvanta.virexon.vm.WindowsVmConfig;
@@ -77,16 +85,28 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private TextView btDisplayOut;
     private View llQuickBar;
     private View btShowBar;
+    private View llExternalTrackpad;
+    private TextView tvTrackpadDisplay;
+    private VmExternalTrackpadView vmTrackpadView;
+    private int trackpadButtonMask = 0;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService renderExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "VirexonVmPresenter");
+        t.setDaemon(true);
+        return t;
+    });
     private final ExecutorService jpegEncoder = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "VirexonJpegEncoder");
         t.setDaemon(true);
         return t;
     });
+    private final AtomicBoolean renderScheduled = new AtomicBoolean(false);
+    private final AtomicBoolean localUseHardwareCanvas = new AtomicBoolean(true);
     private final AtomicBoolean jpegInFlight = new AtomicBoolean(false);
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
     private final Paint drawPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private volatile long lastLocalMirrorAtMs = 0L;
 
     private WindowsVmManager vmManager;
     private WindowsVmConfig vmConfig;
@@ -96,6 +116,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private volatile VmPulseAudioBridge pulseAudioBridge;
     private volatile VmWebDavServer webDavServer;
     private volatile VmLaptopWebServer laptopWebServer;
+    private volatile VmMdnsAdvertiser mdnsAdvertiser;
+    private volatile VmH264Encoder h264Encoder;
+    private final Object h264Lock = new Object();
+    private volatile boolean h264ForceSubmit = false;
+    private volatile long lastH264SubmitAtMs = 0L;
     private volatile long lastJpegFrameAtMs = 0L;
     private volatile boolean vmPaused = false;
     private volatile String pendingIsoDevice = QemuQmpClient.DEVICE_CD0;
@@ -163,6 +188,9 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
+        if (ExternalDisplayHelper.getCurrentDisplayId(this) != Display.DEFAULT_DISPLAY) {
+            ExternalDisplayHelper.applyOptimalDisplayMode(getWindow(), ExternalDisplayHelper.resolveWindowDisplay(this));
+        }
         setContentView(R.layout.virexon_vm_display_activity);
 
         surfaceView = findViewById(R.id.SVVmDisplay);
@@ -175,10 +203,15 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         btDisplayOut = findViewById(R.id.BTVmDisplayOut);
         llQuickBar = findViewById(R.id.LLVmQuickBar);
         btShowBar = findViewById(R.id.BTVmShowBar);
+        llExternalTrackpad = findViewById(R.id.LLVmExternalTrackpad);
+        tvTrackpadDisplay = findViewById(R.id.TVVmTrackpadDisplay);
+        vmTrackpadView = findViewById(R.id.VTVmTrackpad);
 
+        surfaceView.getHolder().setFormat(PixelFormat.OPAQUE);
         surfaceView.getHolder().addCallback(this);
         setupQuickBar();
         setupTouchInput();
+        setupExternalTrackpadPanel();
         setupExternalDisplayTracking();
 
         String vmId = getIntent().getStringExtra(EXTRA_VM_ID);
@@ -582,6 +615,137 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         });
     }
 
+    @SuppressWarnings("ClickableViewAccessibility")
+    private void setupExternalTrackpadPanel() {
+        View btTrackpadKeyboard = findViewById(R.id.BTVmTrackpadKeyboard);
+        if (btTrackpadKeyboard != null) {
+            btTrackpadKeyboard.setOnClickListener(v -> {
+                surfaceView.requestFocus();
+                AppUtils.showKeyboard(this);
+            });
+        }
+        View btUsePhoneScreen = findViewById(R.id.BTVmTrackpadPhoneScreen);
+        if (btUsePhoneScreen != null) {
+            btUsePhoneScreen.setOnClickListener(v -> {
+                externalDisplayEnabled = false;
+                syncExternalPresentation();
+            });
+        }
+        if (vmTrackpadView != null) {
+            vmTrackpadView.setTrackpadListener(new VmExternalTrackpadView.TrackpadListener() {
+                @Override
+                public void onRelativeMove(float dx, float dy) {
+                    if (vncClient == null || fbWidth <= 0 || fbHeight <= 0) return;
+                    cursorX = Math.max(0f, Math.min(Math.max(0, fbWidth - 1), cursorX + dx));
+                    cursorY = Math.max(0f, Math.min(Math.max(0, fbHeight - 1), cursorY + dy));
+                    vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
+                }
+
+                @Override
+                public void onLeftClick() {
+                    if (vncClient == null || fbWidth <= 0 || fbHeight <= 0) return;
+                    int gx = Math.round(cursorX);
+                    int gy = Math.round(cursorY);
+                    vncClient.sendPointerEvent(trackpadButtonMask | 1, gx, gy);
+                    vncClient.sendPointerEvent(trackpadButtonMask & ~1, gx, gy);
+                }
+
+                @Override
+                public void onRightClick() {
+                    if (vncClient == null || fbWidth <= 0 || fbHeight <= 0) return;
+                    vncClient.sendRightClick(Math.round(cursorX), Math.round(cursorY));
+                }
+
+                @Override
+                public void onScroll(boolean scrollUp) {
+                    if (vncClient == null || fbWidth <= 0 || fbHeight <= 0) return;
+                    vncClient.sendScrollEvent(Math.round(cursorX), Math.round(cursorY), scrollUp);
+                }
+
+                @Override
+                public void onDragStateChanged(boolean dragging) {
+                    if (dragging) {
+                        trackpadButtonMask |= 1;
+                    } else {
+                        trackpadButtonMask &= ~1;
+                    }
+                    if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
+                        vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
+                    }
+                }
+
+                @Override
+                public boolean onHardwareMouse(MotionEvent event) {
+                    return forwardTrackpadHardwareMouse(event);
+                }
+            });
+        }
+
+        bindTrackpadMouseButton(findViewById(R.id.BTVmTrackpadLeft), 1);
+        bindTrackpadMouseButton(findViewById(R.id.BTVmTrackpadMiddle), 2);
+        bindTrackpadMouseButton(findViewById(R.id.BTVmTrackpadRight), 4);
+    }
+
+    @SuppressWarnings("ClickableViewAccessibility")
+    private void bindTrackpadMouseButton(View button, int rfbMaskBit) {
+        if (button == null) return;
+        button.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                v.setPressed(true);
+                v.setBackgroundResource(R.drawable.monolith_primary_btn_bg);
+                trackpadButtonMask |= rfbMaskBit;
+                if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
+                    vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.setPressed(false);
+                v.setBackgroundResource(R.drawable.monolith_item_bg);
+                trackpadButtonMask &= ~rfbMaskBit;
+                if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
+                    vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
+                }
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private boolean forwardTrackpadHardwareMouse(MotionEvent event) {
+        if (vncClient == null || fbWidth <= 0 || fbHeight <= 0 || vmTrackpadView == null) {
+            return false;
+        }
+        if (!event.isFromSource(InputDevice.SOURCE_MOUSE) && event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) {
+            return false;
+        }
+        int vw = Math.max(1, vmTrackpadView.getWidth());
+        int vh = Math.max(1, vmTrackpadView.getHeight());
+        int gx = Math.max(0, Math.min(fbWidth - 1, Math.round((event.getX() / vw) * fbWidth)));
+        int gy = Math.max(0, Math.min(fbHeight - 1, Math.round((event.getY() / vh) * fbHeight)));
+        cursorX = gx;
+        cursorY = gy;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_SCROLL) {
+            float vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+            if (vScroll != 0f) {
+                vncClient.sendScrollEvent(gx, gy, vScroll > 0f);
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_HOVER_MOVE
+                || action == MotionEvent.ACTION_BUTTON_PRESS
+                || action == MotionEvent.ACTION_BUTTON_RELEASE
+                || action == MotionEvent.ACTION_DOWN
+                || action == MotionEvent.ACTION_MOVE
+                || action == MotionEvent.ACTION_UP) {
+            vncClient.sendPointerEvent(toRfbButtonMask(event.getButtonState()), gx, gy);
+            return true;
+        }
+        return false;
+    }
+
     private static int toRfbButtonMask(int buttonState) {
         int mask = 0;
         if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) mask |= 1;
@@ -713,12 +877,21 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
 
                     @Override
                     public void onFramebufferUpdated(int[] pixels, int width, int height) {
-                        renderFrame(pixels, width, height);
+                        renderFrame(pixels, width, height, 0, 0, width, height);
+                    }
+
+                    @Override
+                    public void onFramebufferUpdated(int[] pixels, int width, int height, int dirtyX, int dirtyY, int dirtyW, int dirtyH) {
+                        renderFrame(pixels, width, height, dirtyX, dirtyY, dirtyW, dirtyH);
                     }
 
                     @Override
                     public void onServerClipboard(String text) {
                         runOnUiThread(() -> writeAndroidClipboardText(text));
+                        VmLaptopWebServer web = laptopWebServer;
+                        if (web != null) {
+                            web.broadcastServerClipboard(text);
+                        }
                     }
 
                     @Override
@@ -756,10 +929,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         }
     }
 
-    private void renderFrame(int[] pixels, int width, int height) {
+    private void renderFrame(int[] pixels, int width, int height, int dirtyX, int dirtyY, int dirtyW, int dirtyH) {
         if (shuttingDown.get() || width <= 0 || height <= 0) return;
         synchronized (renderLock) {
-            if (framebufferBitmap == null || fbWidth != width || fbHeight != height) {
+            boolean resized = framebufferBitmap == null || fbWidth != width || fbHeight != height;
+            if (resized) {
                 if (framebufferBitmap != null && !framebufferBitmap.isRecycled()) {
                     framebufferBitmap.recycle();
                 }
@@ -768,58 +942,121 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                 fbHeight = height;
                 activeFbWidth = width;
                 activeFbHeight = height;
+                framebufferBitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+                VmLaptopWebServer web = laptopWebServer;
+                if (web != null) {
+                    web.notifyFramebufferSize(width, height);
+                }
                 runOnUiThread(() -> {
                     bootOverlay.setVisibility(View.GONE);
                     updateTelemetryBadge();
                 });
+            } else {
+                int cx = Math.max(0, Math.min(width - 1, dirtyX));
+                int cy = Math.max(0, Math.min(height - 1, dirtyY));
+                int cw = Math.max(0, Math.min(width - cx, dirtyW));
+                int ch = Math.max(0, Math.min(height - cy, dirtyH));
+                if (cw > 0 && ch > 0) {
+                    framebufferBitmap.setPixels(pixels, cy * width + cx, width, cx, cy, cw, ch);
+                }
             }
-            framebufferBitmap.setPixels(pixels, 0, width, 0, 0, width, height);
-            if (surfaceReady) {
-                drawBitmapToSurface();
+        }
+        requestPresent();
+    }
+
+    private void requestPresent() {
+        if (shuttingDown.get() || renderExecutor.isShutdown()) return;
+        if (renderScheduled.compareAndSet(false, true)) {
+            try {
+                renderExecutor.execute(this::presentLatestFrame);
+            } catch (RejectedExecutionException ignored) {
+                renderScheduled.set(false);
             }
+        }
+    }
+
+    private void presentLatestFrame() {
+        while (!shuttingDown.get() && renderScheduled.getAndSet(false)) {
             VirexonVmPresentation pres = externalPresentation;
-            if (pres != null && pres.isSurfaceReady()) {
-                pres.drawBitmap(framebufferBitmap, drawPaint);
-            }
-            VmLaptopWebServer web = laptopWebServer;
-            if (web != null && web.hasActiveStreams() && !jpegEncoder.isShutdown()) {
-                long nowMs = System.currentTimeMillis();
-                if (nowMs - lastJpegFrameAtMs >= 50L && jpegInFlight.compareAndSet(false, true)) {
-                    lastJpegFrameAtMs = nowMs;
-                    final Bitmap snapshot = framebufferBitmap.copy(Bitmap.Config.ARGB_8888, false);
-                    final int fbW = width;
-                    final int fbH = height;
-                    try {
-                        jpegEncoder.execute(() -> {
-                            try {
-                                if (snapshot != null && !snapshot.isRecycled()) {
-                                    ByteArrayOutputStream jpegOut = new ByteArrayOutputStream(64 * 1024);
-                                    snapshot.compress(Bitmap.CompressFormat.JPEG, 75, jpegOut);
-                                    web.offerJpegFrame(jpegOut.toByteArray(), fbW, fbH);
+            boolean extReady = pres != null && pres.isSurfaceReady();
+            long nowMs = System.currentTimeMillis();
+            boolean drawLocal = surfaceReady && surfaceView != null && !extReady;
+
+            synchronized (renderLock) {
+                if (framebufferBitmap == null || framebufferBitmap.isRecycled()) {
+                    continue;
+                }
+                if (extReady) {
+                    pres.drawBitmap(framebufferBitmap, drawPaint);
+                }
+                if (drawLocal) {
+                    drawBitmapToSurface();
+                }
+
+                VmLaptopWebServer web = laptopWebServer;
+                if (web != null && web.hasActiveH264Streams()) {
+                    boolean forced = h264ForceSubmit;
+                    if (forced || nowMs - lastH264SubmitAtMs >= 16L) {
+                        h264ForceSubmit = false;
+                        lastH264SubmitAtMs = nowMs;
+                        submitBitmapToH264(web, framebufferBitmap, fbWidth, fbHeight, forced);
+                    }
+                } else if (h264Encoder != null) {
+                    stopH264Encoder();
+                }
+
+                if (web != null && web.hasActiveMjpegStreams() && !jpegEncoder.isShutdown()) {
+                    if (nowMs - lastJpegFrameAtMs >= 50L && jpegInFlight.compareAndSet(false, true)) {
+                        lastJpegFrameAtMs = nowMs;
+                        final Bitmap snapshot = framebufferBitmap.copy(Bitmap.Config.ARGB_8888, false);
+                        final int fbW = fbWidth;
+                        final int fbH = fbHeight;
+                        try {
+                            jpegEncoder.execute(() -> {
+                                try {
+                                    if (snapshot != null && !snapshot.isRecycled()) {
+                                        ByteArrayOutputStream jpegOut = new ByteArrayOutputStream(64 * 1024);
+                                        snapshot.compress(Bitmap.CompressFormat.JPEG, 75, jpegOut);
+                                        web.offerJpegFrame(jpegOut.toByteArray(), fbW, fbH);
+                                    }
+                                } catch (Exception ignored) {
+                                } finally {
+                                    if (snapshot != null && !snapshot.isRecycled()) {
+                                        snapshot.recycle();
+                                    }
+                                    jpegInFlight.set(false);
                                 }
-                            } catch (Exception ignored) {
-                            } finally {
-                                if (snapshot != null && !snapshot.isRecycled()) {
-                                    snapshot.recycle();
-                                }
-                                jpegInFlight.set(false);
+                            });
+                        } catch (RejectedExecutionException rejected) {
+                            if (snapshot != null && !snapshot.isRecycled()) {
+                                snapshot.recycle();
                             }
-                        });
-                    } catch (RejectedExecutionException rejected) {
-                        if (snapshot != null && !snapshot.isRecycled()) {
-                            snapshot.recycle();
+                            jpegInFlight.set(false);
                         }
-                        jpegInFlight.set(false);
                     }
                 }
             }
         }
     }
 
+    private void stopMdnsAdvertiser() {
+        VmMdnsAdvertiser mdns = mdnsAdvertiser;
+        mdnsAdvertiser = null;
+        if (mdns != null) {
+            mdns.stop();
+        }
+    }
+
     private void toggleLaptopModeServer() {
         if (laptopWebServer != null && laptopWebServer.isRunning()) {
+            VmPulseAudioBridge pa = pulseAudioBridge;
+            if (pa != null) {
+                pa.stopWebAudioTap();
+            }
+            stopMdnsAdvertiser();
             laptopWebServer.stop();
             laptopWebServer = null;
+            stopH264Encoder();
             updateDisplayOutButton();
             Toast.makeText(this, R.string.vm_laptop_mode_stop, Toast.LENGTH_SHORT).show();
             return;
@@ -862,17 +1099,94 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                 sendQmpAsync("System Reset", QemuQmpClient::systemReset, getString(R.string.vm_qmp_reset_sent));
             }
         });
+        server.setAssets(getAssets());
+        server.notifyFramebufferSize(fbWidth, fbHeight);
+        server.setH264StreamListener(new VmLaptopWebServer.H264StreamListener() {
+            @Override
+            public void onH264ClientsChanged(int count) {
+                if (count > 0) {
+                    h264ForceSubmit = true;
+                }
+                VmPulseAudioBridge pa = pulseAudioBridge;
+                if (pa != null) {
+                    if (count > 0) {
+                        pa.startWebAudioTap((pcm, len) -> {
+                            VmLaptopWebServer web = laptopWebServer;
+                            if (web != null) {
+                                web.broadcastAudioPacket(pcm, len, 44100, 2);
+                            }
+                        });
+                    } else {
+                        pa.stopWebAudioTap();
+                    }
+                }
+                requestPresent();
+            }
+
+            @Override
+            public void onKeyFrameRequested() {
+                h264ForceSubmit = true;
+                synchronized (h264Lock) {
+                    if (h264Encoder != null) {
+                        h264Encoder.requestKeyFrame();
+                    }
+                }
+                requestPresent();
+            }
+        });
         try {
             server.start();
             laptopWebServer = server;
+            int port = server.getPort();
+            stopMdnsAdvertiser();
+            VmMdnsAdvertiser mdns = new VmMdnsAdvertiser(this);
+            mdns.start(port);
+            mdnsAdvertiser = mdns;
             updateDisplayOutButton();
             String authUrl = server.getAuthenticatedLanUrl();
             String pin = server.getPairingPin();
-            int port = server.getPort();
             String msg = getString(R.string.vm_laptop_mode_pin_info, server.getLanUrl(), pin, port);
+            float density = getResources().getDisplayMetrics().density;
+            int pad = Math.round(16f * density);
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setGravity(Gravity.CENTER_HORIZONTAL);
+            content.setPadding(pad, Math.round(12f * density), pad, Math.round(6f * density));
+
+            int qrBoxPx = Math.round(180f * density);
+            Bitmap qrBitmap = VmQrCode.renderBitmap(authUrl, qrBoxPx);
+            if (qrBitmap != null) {
+                ImageView qrView = new ImageView(this);
+                qrView.setImageBitmap(qrBitmap);
+                qrView.setAdjustViewBounds(true);
+                int qrPad = Math.round(8f * density);
+                qrView.setPadding(qrPad, qrPad, qrPad, qrPad);
+                qrView.setBackgroundColor(Color.WHITE);
+                LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(qrBoxPx, qrBoxPx);
+                qrLp.bottomMargin = Math.round(8f * density);
+                content.addView(qrView, qrLp);
+
+                TextView hintView = new TextView(this);
+                hintView.setText(R.string.vm_laptop_qr_hint);
+                hintView.setTextSize(12f);
+                hintView.setGravity(Gravity.CENTER);
+                hintView.setTextColor(getColor(R.color.monolith_text_muted));
+                LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                hintLp.bottomMargin = Math.round(12f * density);
+                content.addView(hintView, hintLp);
+            }
+
+            TextView msgView = new TextView(this);
+            msgView.setText(msg);
+            msgView.setTextSize(14f);
+            msgView.setTextColor(getColor(R.color.monolith_text_primary));
+            content.addView(msgView, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
             new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(R.string.vm_laptop_mode)
-                    .setMessage(msg)
+                    .setView(content)
                     .setNegativeButton(R.string.ok, null)
                     .setNeutralButton("ADB Forward", (d, w) -> writeAndroidClipboardText("adb forward tcp:" + port + " tcp:" + port))
                     .setPositiveButton(R.string.copy, (d, w) -> writeAndroidClipboardText(authUrl))
@@ -927,9 +1241,19 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private void updateDisplayOutButton() {
         if (btDisplayOut == null) return;
         boolean laptopOn = laptopWebServer != null && laptopWebServer.isRunning();
-        boolean extActive = (externalPresentation != null) || laptopOn;
+        boolean presActive = externalPresentation != null;
+        boolean extActive = presActive || laptopOn;
         btDisplayOut.setBackgroundResource(extActive ? R.drawable.monolith_pill_ready : R.drawable.monolith_item_bg);
         btDisplayOut.setTextColor(getColor(extActive ? R.color.monolith_success : R.color.monolith_text_primary));
+        if (btTouchMode != null) {
+            btTouchMode.setVisibility(presActive ? View.GONE : View.VISIBLE);
+        }
+        if (llExternalTrackpad != null) {
+            llExternalTrackpad.setVisibility(presActive ? View.VISIBLE : View.GONE);
+        }
+        if (presActive && tvTrackpadDisplay != null && externalPresentation != null) {
+            tvTrackpadDisplay.setText(ExternalDisplayHelper.describeDisplay(externalPresentation.getDisplay()));
+        }
     }
 
     private void setupExternalDisplayTracking() {
@@ -951,14 +1275,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             return;
         }
         dismissExternalPresentation();
-        externalPresentation = new VirexonVmPresentation(this, ext, () -> {
-            synchronized (renderLock) {
-                VirexonVmPresentation pres = externalPresentation;
-                if (pres != null && framebufferBitmap != null) {
-                    pres.drawBitmap(framebufferBitmap, drawPaint);
-                }
-            }
-        });
+        externalPresentation = new VirexonVmPresentation(this, ext, this::requestPresent);
         try {
             externalPresentation.show();
         } catch (Exception e) {
@@ -971,6 +1288,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     }
 
     private void dismissExternalPresentation() {
+        boolean wasActive = externalPresentation != null;
         if (externalPresentation != null) {
             try {
                 externalPresentation.dismiss();
@@ -978,11 +1296,30 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             }
             externalPresentation = null;
         }
+        if (vmTrackpadView != null) {
+            vmTrackpadView.resetGestureState();
+        }
+        if (trackpadButtonMask != 0) {
+            trackpadButtonMask = 0;
+            if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
+                vncClient.sendPointerEvent(0, Math.round(cursorX), Math.round(cursorY));
+            }
+        }
+        if (wasActive) {
+            requestPresent();
+        }
     }
 
     private void drawBitmapToSurface() {
         if (!surfaceReady || surfaceView == null) return;
-        VmSurfaceRenderer.drawFit(surfaceView.getHolder(), framebufferBitmap, drawPaint, srcRect, dstRect);
+        VmSurfaceRenderer.drawFit(
+                surfaceView.getHolder(),
+                framebufferBitmap,
+                drawPaint,
+                srcRect,
+                dstRect,
+                localUseHardwareCanvas
+        );
     }
 
     private void showVmExitError(int exitCode, String logTail) {
@@ -1027,16 +1364,12 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     @Override
     public void surfaceCreated(@NonNull SurfaceHolder holder) {
         surfaceReady = true;
-        synchronized (renderLock) {
-            drawBitmapToSurface();
-        }
+        requestPresent();
     }
 
     @Override
     public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
-        synchronized (renderLock) {
-            drawBitmapToSurface();
-        }
+        requestPresent();
     }
 
     @Override
@@ -1044,9 +1377,50 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         surfaceReady = false;
     }
 
+    private void submitBitmapToH264(
+            VmLaptopWebServer web,
+            Bitmap bitmap,
+            int srcW,
+            int srcH,
+            boolean forceKeyFrame
+    ) {
+        synchronized (h264Lock) {
+            if (shuttingDown.get() || !web.isRunning() || !web.hasActiveH264Streams()) {
+                return;
+            }
+            if (h264Encoder != null && (h264Encoder.getSrcWidth() != srcW || h264Encoder.getSrcHeight() != srcH)) {
+                h264Encoder.stop();
+                h264Encoder = null;
+            }
+            if (h264Encoder == null) {
+                try {
+                    h264Encoder = new VmH264Encoder(srcW, srcH, web::broadcastH264Packet);
+                } catch (Exception e) {
+                    Log.w("VirexonVmDisplay", "H.264 encoder unavailable", e);
+                    return;
+                }
+            }
+            h264Encoder.submitBitmap(bitmap, drawPaint);
+            if (forceKeyFrame) {
+                h264Encoder.requestKeyFrame();
+            }
+        }
+    }
+
+    private void stopH264Encoder() {
+        synchronized (h264Lock) {
+            if (h264Encoder != null) {
+                h264Encoder.stop();
+                h264Encoder = null;
+            }
+        }
+    }
+
     private void stopRuntimeComponents() {
+        stopMdnsAdvertiser();
         VmLaptopWebServer web = laptopWebServer;
         if (web != null) web.stop();
+        stopH264Encoder();
         VmWebDavServer dav = webDavServer;
         if (dav != null) dav.stop();
         RfbVncClient vnc = vncClient;
@@ -1066,6 +1440,8 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             VirexonSessionService.onStopRequested = null;
         }
         VirexonSessionService.stop(this);
+        renderExecutor.shutdownNow();
+        stopH264Encoder();
         jpegEncoder.shutdownNow();
         executor.shutdownNow();
         Thread t = new Thread(this::stopRuntimeComponents, "VirexonVmStop");
@@ -1120,6 +1496,8 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         dismissExternalPresentation();
         ExternalDisplayHelper.unregisterListener(this, displayListener);
         displayListener = null;
+        renderExecutor.shutdownNow();
+        stopH264Encoder();
         jpegEncoder.shutdownNow();
         executor.shutdownNow();
         super.onDestroy();

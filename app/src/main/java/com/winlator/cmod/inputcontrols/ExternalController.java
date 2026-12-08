@@ -79,7 +79,6 @@ public class ExternalController {
 
     private Context context; // Add this field
 
-    // In ExternalController.java
 
     public void setContext(Context context) {
         this.context = context;
@@ -146,7 +145,6 @@ public class ExternalController {
         SharedPreferences.Editor editor = prefs.edit();
         boolean migrated = false;
 
-        // List of preferences to migrate from Integer to Float
         String[] floatPreferences = {
                 PreferenceKeys.DEADZONE_LEFT,
                 PreferenceKeys.DEADZONE_RIGHT,
@@ -156,17 +154,14 @@ public class ExternalController {
 
         for (String key : floatPreferences) {
             try {
-                // Attempt to retrieve as Integer
                 int intValue = prefs.getInt(key, -1);
                 if (intValue != -1) {
-                    // Convert to Float
                     float floatValue = intValue / 100.0f; // Assuming original was a percentage
                     editor.putFloat(key, floatValue);
                     migrated = true;
                     Log.d("ExternalController", "Migrated preference " + key + " from int to float.");
                 }
             } catch (ClassCastException e) {
-                // Preference is already a Float, no action needed
                 Log.d("ExternalController", "Preference " + key + " is already a float.");
             }
         }
@@ -175,19 +170,16 @@ public class ExternalController {
             editor.apply(); // Apply migration changes
         }
 
-        // Load preferences as Float
         this.deadzoneLeft = prefs.getFloat(PreferenceKeys.DEADZONE_LEFT, 0.1f);
         this.deadzoneRight = prefs.getFloat(PreferenceKeys.DEADZONE_RIGHT, 0.1f);
         this.sensitivityLeft = prefs.getFloat(PreferenceKeys.SENSITIVITY_LEFT, 1.0f);
         this.sensitivityRight = prefs.getFloat(PreferenceKeys.SENSITIVITY_RIGHT, 1.0f);
 
-        // Load inversion settings
         this.invertLeftX = prefs.getBoolean(PreferenceKeys.INVERT_LEFT_X, false);
         this.invertLeftY = prefs.getBoolean(PreferenceKeys.INVERT_LEFT_Y, false);
         this.invertRightX = prefs.getBoolean(PreferenceKeys.INVERT_RIGHT_X, false);
         this.invertRightY = prefs.getBoolean(PreferenceKeys.INVERT_RIGHT_Y, false);
 
-        // Load Square Deadzone Setting
         this.useSquareDeadzoneLeft = prefs.getBoolean(PreferenceKeys.SQUARE_DEADZONE_LEFT, false);
 
         Log.d("ExternalController", "Loaded preferences - Deadzone Left: " + deadzoneLeft +
@@ -202,24 +194,11 @@ public class ExternalController {
     }
 
 
-    // Remove static keyword
     public static final HashMap<Byte, Byte> buttonMappings = new HashMap<>();
 
 
     private boolean triggerLPressedViaButton = false;
     private boolean triggerRPressedViaButton = false;
-
-
-//    public ExternalController() {
-//
-//
-//        // Initialize trigger mappings to themselves
-//        buttonMappings.put(IDX_BUTTON_L2, IDX_BUTTON_L2);
-//        buttonMappings.put(IDX_BUTTON_R2, IDX_BUTTON_R2);
-//
-//        // Ensure triggerType is set to TRIGGER_IS_AXIS
-//        triggerType = TRIGGER_IS_AXIS;
-//    }
 
 
     public int getDeviceId() {
@@ -268,13 +247,11 @@ public class ExternalController {
 
     public void setButtonMapping(byte originalButton, byte mappedButton) {
         buttonMappings.put(originalButton, mappedButton);
-        // Remove triggerType handling from here
     }
 
 
     public byte getMappedButton(byte originalButton) {
         byte mappedButton = buttonMappings.getOrDefault(originalButton, originalButton);
-//        Log.d("ExternalController", "getMappedButton: Original button = " + originalButton + ", Mapped button = " + mappedButton);
         return mappedButton;
     }
 
@@ -324,7 +301,6 @@ public class ExternalController {
     }
 
 
-
     private void processTriggerButton(MotionEvent event) {
         float l = event.getAxisValue(MotionEvent.AXIS_LTRIGGER) == 0f ? event.getAxisValue(MotionEvent.AXIS_BRAKE) : event.getAxisValue(MotionEvent.AXIS_LTRIGGER);
         float r = event.getAxisValue(MotionEvent.AXIS_RTRIGGER) == 0f ? event.getAxisValue(MotionEvent.AXIS_GAS) : event.getAxisValue(MotionEvent.AXIS_RTRIGGER);
@@ -342,7 +318,6 @@ public class ExternalController {
     }
 
     private void processXboxTriggerButton(MotionEvent event) {
-        // Retrieve axis values for triggers
         float l = event.getAxisValue(MotionEvent.AXIS_LTRIGGER) == 0f
                 ? event.getAxisValue(MotionEvent.AXIS_BRAKE)
                 : event.getAxisValue(MotionEvent.AXIS_LTRIGGER);
@@ -368,124 +343,6 @@ public class ExternalController {
         }
     }
 
-
-
-//    private void processTriggerButton(MotionEvent event) {
-//        // Get the raw analog values of L2 and R2 triggers
-//        float l = event.getAxisValue(MotionEvent.AXIS_LTRIGGER) == 0f ? event.getAxisValue(MotionEvent.AXIS_BRAKE) : event.getAxisValue(MotionEvent.AXIS_LTRIGGER);
-//        float r = event.getAxisValue(MotionEvent.AXIS_RTRIGGER) == 0f ? event.getAxisValue(MotionEvent.AXIS_GAS) : event.getAxisValue(MotionEvent.AXIS_RTRIGGER);
-//
-//        // Get the mapped buttons for L2 and R2
-//        byte leftTriggerMapped = getMappedButton(IDX_BUTTON_L2);
-//        byte rightTriggerMapped = getMappedButton(IDX_BUTTON_R2);
-//
-//
-//
-//        // --- Handle button remapping ONLY ---
-//        // (Do NOT store original trigger values yet)
-//
-//        if (leftTriggerMapped == IDX_BUTTON_R2 && rightTriggerMapped == IDX_BUTTON_L2) {
-//            // L2 and R2 are swapped
-//            state.triggerL = r;
-//            state.triggerR = l;
-//            state.setPressed(IDX_BUTTON_L2, r == 1.0f);
-//            state.setPressed(IDX_BUTTON_R2, l == 1.0f);
-////            Log.d("ExternalController", "trigger was swapped");
-//        } else {
-//        if (leftTriggerMapped != IDX_BUTTON_L2 && leftTriggerMapped != IDX_BUTTON_R2) {
-//            // L2 is remapped to a button OTHER than R2
-//            state.setPressed(leftTriggerMapped, l > 0.5f);
-//            state.triggerL = 0; // Ensure analog value is reset
-////            Log.d("ExternalController", "trigger was reset");
-//        }
-//        if (rightTriggerMapped != IDX_BUTTON_R2 && rightTriggerMapped != IDX_BUTTON_L2) {
-//            // R2 is remapped to a button OTHER than L2
-//            state.setPressed(rightTriggerMapped, r > 0.5f);
-//            state.triggerR = 0; // Ensure analog value is reset
-//        }
-//
-//        // --- Handle trigger cross-mapping ---
-//
-//        // Reset trigger values to 0 before cross-mapping < Maybe remove this
-////        state.triggerL = 0;
-////        state.triggerR = 0;
-//
-//        if (leftTriggerMapped == IDX_BUTTON_R2 && rightTriggerMapped == IDX_BUTTON_L2) {
-//            // L2 and R2 are swapped
-//            state.triggerL = r;
-//            state.triggerR = l;
-//        } else if (leftTriggerMapped == IDX_BUTTON_R2 && rightTriggerMapped == IDX_BUTTON_R2) {
-//            // BOTH L2 and R2 are mapped to R2
-//            state.triggerR = Math.max(l, r);
-//        } else if (leftTriggerMapped == IDX_BUTTON_L2 && rightTriggerMapped == IDX_BUTTON_L2) {
-//            // BOTH L2 and R2 are mapped to L2
-//            state.triggerL = Math.max(l, r);
-//        } else {
-//            // Not mapping to the same trigger, handle individually
-//            if (rightTriggerMapped == IDX_BUTTON_L2) {
-//                // R2 is mapped to L2
-//                state.triggerL = r;
-//            } else if (leftTriggerMapped == IDX_BUTTON_R2) {
-//                // L2 is mapped to R2
-//                state.triggerR = l;
-//            }
-//
-//            // Set original values if not cross-mapped
-//            if (leftTriggerMapped != IDX_BUTTON_R2) {
-//                state.triggerL = l;
-//            }
-//            if (rightTriggerMapped != IDX_BUTTON_L2) {
-//                state.triggerR = r;
-//            }
-//        }
-//
-//        if (leftTriggerMapped != IDX_BUTTON_L2 && leftTriggerMapped != IDX_BUTTON_R2) {
-//            state.triggerL = 0; // Reset L2 analog value if it's mapped to anything else
-////            Log.d("ExternalController", "trigger was reset");
-//        }
-//        if (rightTriggerMapped != IDX_BUTTON_R2 && rightTriggerMapped != IDX_BUTTON_L2) {
-//            state.triggerR = 0; // Reset R2 analog value if it's mapped to anything else
-//        }
-//
-//        }
-//        // Log for debugging
-////        Log.d("ExternalController", "processTriggerButton: L trigger = " + state.triggerL + ", R trigger = " + state.triggerR +
-////                ", Mapped L trigger = " + leftTriggerMapped + ", Mapped R trigger = " + rightTriggerMapped);
-//    }
-
-
-
-
-
-
-
-//    public boolean updateStateFromMotionEvent(MotionEvent event) {
-//        if (isJoystickDevice(event)) {
-//            // Check if the event contains trigger axis data
-//            boolean hasTriggerData = event.getAxisValue(MotionEvent.AXIS_LTRIGGER) != 0f ||
-//                    event.getAxisValue(MotionEvent.AXIS_RTRIGGER) != 0f ||
-//                    event.getAxisValue(MotionEvent.AXIS_BRAKE) != 0f ||
-//                    event.getAxisValue(MotionEvent.AXIS_GAS) != 0f;
-//
-//            if (hasTriggerData) {
-////                SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-////                triggerType = (byte) preferences.getInt("trigger_type", TRIGGER_IS_BUTTON);
-//
-//                if (triggerType == TRIGGER_IS_AXIS) {
-////                    Log.d("ExternalController", "triggerType is " + triggerType);
-//                    processTriggerButton(event);
-//                }
-//            }
-//
-//            int historySize = event.getHistorySize();
-//            for (int i = 0; i < historySize; i++) {
-//                processJoystickInput(event, i);
-//            }
-//            processJoystickInput(event, -1);
-//            return true;
-//        }
-//        return false;
-//    }
 
     public boolean updateStateFromMotionEvent(MotionEvent event) {
         if (isJoystickDevice(event)) {
@@ -540,48 +397,6 @@ public class ExternalController {
         }
         return false;
     }
-
-//    public boolean updateStateFromKeyEvent(KeyEvent event) {
-//        boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN;
-//        int keyCode = event.getKeyCode();
-//        int buttonIdx = getButtonIdxByKeyCode(keyCode);
-//
-//        if (buttonIdx != -1) {
-//            byte mappedButtonIdx = getMappedButton((byte) buttonIdx);
-//
-//            if (mappedButtonIdx == IDX_BUTTON_L2) {
-//                state.triggerL = pressed ? 1.0f : 0f;
-//                state.setPressed(mappedButtonIdx, pressed);
-//                triggerLPressedViaButton = pressed;
-//            } else if (mappedButtonIdx == IDX_BUTTON_R2) {
-//                state.triggerR = pressed ? 1.0f : 0f;
-//                state.setPressed(mappedButtonIdx, pressed);
-//                triggerRPressedViaButton = pressed;
-//            } else {
-//                state.setPressed(mappedButtonIdx, pressed);
-//            }
-//            return true;
-//        }
-//
-//        // Handle D-pad directions with mappings
-//        switch (keyCode) {
-//            case KeyEvent.KEYCODE_DPAD_UP:
-//                state.dpad[0] = pressed && Math.abs(state.thumbLY) < ControlElement.STICK_DEAD_ZONE;
-//                return true;
-//            case KeyEvent.KEYCODE_DPAD_RIGHT:
-//                state.dpad[1] = pressed && Math.abs(state.thumbLX) < ControlElement.STICK_DEAD_ZONE;
-//                return true;
-//            case KeyEvent.KEYCODE_DPAD_DOWN:
-//                state.dpad[2] = pressed && Math.abs(state.thumbLY) < ControlElement.STICK_DEAD_ZONE;
-//                return true;
-//            case KeyEvent.KEYCODE_DPAD_LEFT:
-//                state.dpad[3] = pressed && Math.abs(state.thumbLX) < ControlElement.STICK_DEAD_ZONE;
-//                return true;
-//        }
-//        return false;
-//    }
-
-
 
 
     public static ArrayList<ExternalController> getControllers() {
@@ -646,7 +461,6 @@ public class ExternalController {
         if (Math.abs(value) <= flat) return 0.0f;
 
         if (axis == MotionEvent.AXIS_X || axis == MotionEvent.AXIS_Y) {
-            // Left Stick (Handle Square Deadzone if enabled)
             float correctedValue = useSquareDeadzoneLeft
                     ? applySquareDeadzone(
                     event.getAxisValue(MotionEvent.AXIS_X),
@@ -657,7 +471,6 @@ public class ExternalController {
             )
                     : applyDeadzoneAndSensitivity(value, this.deadzoneLeft, this.sensitivityLeft);
 
-            // Apply inversion
             if (axis == MotionEvent.AXIS_X && invertLeftX) correctedValue = -correctedValue;
             if (axis == MotionEvent.AXIS_Y && invertLeftY) correctedValue = -correctedValue;
 
@@ -665,10 +478,8 @@ public class ExternalController {
         }
 
         if (axis == MotionEvent.AXIS_Z || axis == MotionEvent.AXIS_RZ) {
-            // Right Stick (No Square Deadzone)
             value = applyDeadzoneAndSensitivity(value, this.deadzoneRight, this.sensitivityRight);
 
-            // Apply inversion
             if (axis == MotionEvent.AXIS_Z && invertRightX) value = -value;
             if (axis == MotionEvent.AXIS_RZ && invertRightY) value = -value;
 
@@ -681,7 +492,6 @@ public class ExternalController {
     private float applySquareDeadzone(float x, float y, float deadzone, float sensitivity, int axis) {
         final float PiOverFour = (float) (Math.PI / 4);
 
-        // Determine the angle from origin
         double angle = Math.atan2(y, x) + Math.PI;
 
         float scale;
@@ -700,7 +510,6 @@ public class ExternalController {
         float scaledX = x * scale;
         float scaledY = y * scale;
 
-        // Apply deadzone and sensitivity for the selected axis
         float normalizedX = (Math.abs(scaledX) - deadzone) / (1.0f - deadzone);
         float normalizedY = (Math.abs(scaledY) - deadzone) / (1.0f - deadzone);
 
@@ -712,21 +521,15 @@ public class ExternalController {
     }
 
 
-
-
     private float applyDeadzoneAndSensitivity(float value, float deadzone, float sensitivity) {
         if (Math.abs(value) < deadzone) {
             return 0.0f;
         } else {
-            // Normalize the value after deadzone
             float normalized = (Math.abs(value) - deadzone) / (1.0f - deadzone);
-            // Preserve the sign
             normalized = Math.signum(value) * normalized;
-            // Apply sensitivity
             return normalized * sensitivity;
         }
     }
-
 
 
     public static boolean isJoystickDevice(MotionEvent event) {

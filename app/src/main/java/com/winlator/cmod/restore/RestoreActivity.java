@@ -72,7 +72,6 @@ public class RestoreActivity extends Activity {
     private boolean isCriticalSymbolicLink(File file) {
         if (FileUtils.isSymlink(file)) {
             String targetPath = FileUtils.readSymlink(file);
-            // Check if the symlink points to the Downloads or Storage directories
             if (targetPath.contains("Download") || targetPath.contains("storage")) {
                 return true;
             }
@@ -86,7 +85,6 @@ public class RestoreActivity extends Activity {
             preloaderDialog.closeOnUiThread();
             AppUtils.showToast(this, "Data restored successfully.");
             finish();
-            // Restart the main application after restore
             Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (intent != null) {
                 startActivity(intent);

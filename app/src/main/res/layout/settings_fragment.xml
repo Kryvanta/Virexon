@@ -146,7 +146,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Default Path: Downloads/Winlator/Frontend" />
+                            android:text="Default Path: Downloads/Virexon/Frontend" />
                         <Button
                             android:id="@+id/BTChooseFrontendExportPath"
                             android:layout_width="wrap_content"
@@ -259,13 +259,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/use_dri3_extension"
-                        android:layout_marginTop="8dp" />
-
-                    <CheckBox
-                        android:id="@+id/CBUseXR"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/use_xr"
                         android:layout_marginTop="8dp" />
 
                     <!-- First ever mod =D - Cursor Lock Checkbox. You now live with relative mouse mode, Bye, Felicia -->
@@ -595,6 +588,88 @@
                     style="@style/FieldSetLabel"
                     android:text="@string/imagefs" />
             </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+
+                    <TextView
+                        android:id="@+id/TVUpdateVersion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/monolith_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/TVUpdateStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="8dp"
+                        android:textColor="@color/monolith_text_muted"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTUpdateInstall"
+                        android:layout_width="240dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:visibility="gone" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTCheckUpdates"
+                        android:layout_width="240dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/check_for_updates" />
+
+                    <CheckBox
+                        android:id="@+id/CBAutoCheckUpdates"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/auto_check_updates" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTCopyDiagnostics"
+                        android:layout_width="240dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/copy_diagnostics" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTReportBug"
+                        android:layout_width="240dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/report_bug_github" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVUpdatesLabel"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/updates_section" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/TVOrgFooter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="72dp"
+                android:gravity="center"
+                android:textColor="@color/monolith_text_subtle"
+                android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>
 

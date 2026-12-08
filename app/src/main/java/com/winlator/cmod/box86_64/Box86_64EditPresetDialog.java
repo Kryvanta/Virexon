@@ -47,12 +47,11 @@ public class Box86_64EditPresetDialog extends ContentDialog {
         setTitle(StringUtils.getString(context, prefix+"_preset"));
         setIcon(R.drawable.icon_env_var);
 
-        // Load the user's preferred theme
         SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
         isDarkMode = sharedPreferences.getBoolean("dark_mode", true);
 
         TextView environmentVariablesLabel = findViewById(R.id.TVEnvironmentVariables);
-        applyFieldSetLabelStyle(environmentVariablesLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(environmentVariablesLabel, isDarkMode);
 
         final EditText etName = findViewById(R.id.ETName);
         etName.getLayoutParams().width = AppUtils.getPreferredDialogWidth(context);
@@ -141,27 +140,24 @@ public class Box86_64EditPresetDialog extends ContentDialog {
     }
 
     private static void applyFieldSetLabelStyle(TextView textView, boolean isDarkMode) {
-//        Context context = textView.getContext();
 
         if (isDarkMode) {
-            // Apply dark mode-specific attributes
-            textView.setTextColor(Color.parseColor("#cccccc")); // Set text color to #cccccc
-            textView.setBackgroundResource(R.color.content_dialog_background_dark); // Set dark background color
+            textView.setTextColor(Color.parseColor("#cccccc"));
+            textView.setBackgroundResource(R.color.content_dialog_background_dark);
         } else {
-            // Apply light mode-specific attributes (original FieldSetLabel)
-            textView.setTextColor(Color.parseColor("#bdbdbd")); // Set text color to #bdbdbd
-            textView.setBackgroundResource(R.color.window_background_color); // Set light background color
+            textView.setTextColor(Color.parseColor("#bdbdbd"));
+            textView.setBackgroundResource(R.color.window_background_color);
         }
     }
 
     private void applyDarkThemeToEditText(EditText editText) {
         if (isDarkMode) {
-            editText.setTextColor(Color.WHITE); // Set text color to white for dark theme
-            editText.setHintTextColor(Color.GRAY); // Set hint color to gray
+            editText.setTextColor(Color.WHITE);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text_dark); // Custom dark background drawable
         } else {
-            editText.setTextColor(Color.BLACK); // Default text color
-            editText.setHintTextColor(Color.GRAY); // Default hint color
+            editText.setTextColor(Color.BLACK);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text); // Custom light background drawable
         }
     }

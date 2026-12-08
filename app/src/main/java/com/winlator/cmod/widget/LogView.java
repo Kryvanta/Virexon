@@ -185,10 +185,10 @@ public class LogView extends View {
     }
 
     public static File getLogFile() {
-        File winlatorDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Winlator/logs");
-        winlatorDir.mkdirs();
+        File virexonLogsDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Virexon/logs");
+        virexonLogsDir.mkdirs();
         String logFile = fileName.replaceAll("\\s", "_").toLowerCase() + "_" + DateFormat.format("yyyy-MM-dd_HH-mm-ss", new Date()) + ".txt";
-        return new File(winlatorDir, logFile);
+        return new File(virexonLogsDir, logFile);
     }
     
     @Override

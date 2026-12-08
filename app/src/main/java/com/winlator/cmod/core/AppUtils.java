@@ -31,7 +31,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.tabs.TabLayout;
 import com.winlator.cmod.R;
-import com.winlator.cmod.XrActivity;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -291,12 +290,6 @@ public abstract class AppUtils {
         };
 
         TabLayout tabLayout = view.findViewById(tabLayoutResId);
-        for (int i = 0; i < tabResIds.length; i++) {
-            TabLayout.Tab tab = tabLayout.getTabAt(i);
-            if (view.getResources().getString(R.string.xr).compareTo(tab.getText().toString()) == 0) {
-                tab.view.setVisibility(XrActivity.isSupported() ? View.VISIBLE : View.GONE);
-            }
-        }
 
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
@@ -333,10 +326,8 @@ public abstract class AppUtils {
             return;
         }
 
-        // Create a Timer to schedule the task
         Timer timer = new Timer();
 
-        // Schedule the task with the specified delay
         timer.schedule(new TimerTask() {
             @Override
             public void run() {

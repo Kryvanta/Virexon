@@ -4,7 +4,6 @@ import android.os.Environment;
 import android.util.Log;
 
 import com.winlator.cmod.BuildConfig;
-import com.winlator.cmod.XrActivity;
 import dev.kryvanta.virexon.VirexonDefaults;
 import com.winlator.cmod.box86_64.Box86_64Preset;
 import com.winlator.cmod.core.DefaultVersion;
@@ -23,10 +22,6 @@ import java.io.File;
 import java.util.Iterator;
 
 public class Container {
-    public enum XrControllerMapping {
-        BUTTON_A, BUTTON_B, BUTTON_X, BUTTON_Y, BUTTON_GRIP, BUTTON_TRIGGER,
-        THUMBSTICK_UP, THUMBSTICK_DOWN, THUMBSTICK_LEFT, THUMBSTICK_RIGHT
-    }
     public static final String DEFAULT_ENV_VARS = "ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 TU_DEBUG=noconform DXVK_HUD=devinfo,fps,frametimes,gpuload,version,api MANGOHUD=0 MANGOHUD_CONFIG=engine_version,gpu_stats=0";
     public static final String DEFAULT_SCREEN_SIZE = "1280x720";
     public static final String DEFAULT_GRAPHICS_DRIVER = "wrapper";
@@ -77,8 +72,6 @@ public class Container {
     private String midiSoundFont = "";
     private int inputType = WinHandler.DEFAULT_INPUT_TYPE;
     private String lc_all = "";
-    private int primaryController = 1;
-    private String controllerMapping = new String(new char[XrControllerMapping.values().length]);
     private String fexcoreVersion = DefaultVersion.FEXCORE;
     private String box64Version = DefaultVersion.BOX64;
     private String emulator;
@@ -87,7 +80,6 @@ public class Container {
     private boolean gstreamerWorkaround = false;
 
     private ContainerManager containerManager;
-
 
 
     public Container(int id) {
@@ -191,22 +183,6 @@ public class Container {
 
     public void setLC_ALL(String lc_all) {
         this.lc_all = lc_all;
-    }
-
-    public int getPrimaryController() {
-        return primaryController;
-    }
-
-    public void setPrimaryController(int primaryController) {
-        this.primaryController = primaryController;
-    }
-
-    public byte getControllerMapping(XrControllerMapping input) {
-        return (byte) controllerMapping.charAt(input.ordinal());
-    }
-
-    public void setControllerMapping(String controllerMapping) {
-        this.controllerMapping = controllerMapping;
     }
 
     public boolean isRelativeMouseMovement() {
@@ -453,8 +429,6 @@ public class Container {
             data.put("rcfileId", rcfileId);
             data.put("midiSoundFont", midiSoundFont);
             data.put("lc_all", lc_all);
-            data.put("primaryController", primaryController);
-            data.put("controllerMapping", controllerMapping);
             data.put("gstreamerWorkaround", gstreamerWorkaround);
             if (!WineInfo.isMainWineVersion(wineVersion)) data.put("wineVersion", wineVersion);
             FileUtils.writeString(getConfigFile(), data.toString());
@@ -560,12 +534,6 @@ public class Container {
                 case "lc_all" :
                     setLC_ALL(data.getString(key));
                     break;
-                case "primaryController" :
-                    setPrimaryController(data.getInt(key));
-                    break;
-                case "controllerMapping" :
-                    controllerMapping = data.getString(key);
-                    break;
                 case "gstreamerWorkaround" : // Add this case
                     setGstreamerWorkaround(data.getBoolean(key));
                     break;
@@ -641,14 +609,9 @@ public class Container {
     }
 
     public static String getFallbackCPUListWoW64() {
-//        String cpuList = "";
-//        int numProcessors = Runtime.getRuntime().availableProcessors();
-//        for (int i = numProcessors / 2; i < numProcessors; i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;
-//        return cpuList;
         return getFallbackCPUList();
     }
 
-    // Check if a specific environment variable exists
     public boolean hasEnvVar(String keyValue) {
         if (envVars == null || envVars.isEmpty()) return false;
         String[] vars = envVars.split(",");

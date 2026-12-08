@@ -37,7 +37,6 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 
 
-
 public abstract class FileUtils {
 
     private static final String TAG = "FileUtils";
@@ -190,10 +189,8 @@ public abstract class FileUtils {
     }
 
 
-
     public static boolean copy(Context context, Object src, File dstFile, Callback<File> callback) {
         if (src instanceof File) {
-            // Handle File to File copying
             File sourceFile = (File) src;
             if (isSymlink(sourceFile)) return true;
             if (sourceFile.isDirectory()) {
@@ -224,7 +221,6 @@ public abstract class FileUtils {
                 }
             }
         } else if (src instanceof Uri) {
-            // Handle Uri to File copying, which requires a Context
             if (context == null) {
                 throw new IllegalArgumentException("Context is required for Uri to File copying");
             }
@@ -246,11 +242,8 @@ public abstract class FileUtils {
             }
         }
 
-        // Return false if src is neither File nor Uri
         return false;
     }
-
-
 
 
     public static void copy(Context context, String assetFile, File dstFile) {
@@ -529,7 +522,6 @@ public abstract class FileUtils {
         try {
             InputStream inputStream = context.getContentResolver().openInputStream(uri);
             if (inputStream != null) {
-                // Create a temporary file to store the contents
                 File tempFile = File.createTempFile("restore_", ".tmp", context.getCacheDir());
                 try (FileOutputStream outputStream = new FileOutputStream(tempFile)) {
                     StreamUtils.copy(inputStream, outputStream);
@@ -540,7 +532,6 @@ public abstract class FileUtils {
             Log.e(TAG, "Failed to open URI: " + uri.toString(), e);
         }
 
-        // If all else fails, return null
         return null;
     }
     public static String getUriFileName(Context context, Uri uri) {
@@ -559,7 +550,6 @@ public abstract class FileUtils {
 
     public static boolean saveBitmapToFile(Bitmap bitmap, File file) {
         try (FileOutputStream out = new FileOutputStream(file)) {
-            // Compress the bitmap and write to the specified file
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
             out.flush();
             return true;

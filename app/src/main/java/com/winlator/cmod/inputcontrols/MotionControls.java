@@ -77,7 +77,6 @@ public class MotionControls implements SensorEventListener {
         return this;
     }
 
-    // --- Sensor registration -------------------------------------------------
 
     private void refreshRegistration() {
         boolean enabled = prefs.getBoolean("gyro_enabled", false);
@@ -101,7 +100,6 @@ public class MotionControls implements SensorEventListener {
         if (winHandler != null) winHandler.updateGyroData(0f, 0f); // clear
     }
 
-    // --- SensorEventListener -------------------------------------------------
 
     @Override
     public void onSensorChanged(SensorEvent event) {
@@ -159,11 +157,9 @@ public class MotionControls implements SensorEventListener {
             } catch (Throwable ignored) {}
         }
 
-        // Last resort
         return android.view.Surface.ROTATION_0;
     }
 
-    // --- Dialog --------------------------------------------------------------
 
     public void showContentDialog(Context ctx, @Nullable ContentDialog toClose) {
         if (toClose != null) toClose.dismiss();
@@ -187,8 +183,6 @@ public class MotionControls implements SensorEventListener {
         frame.addView(v);
 
 
-
-        // Bind
         CheckBox cbEnabled = v.findViewById(R.id.cbGyroEnabled);
 
         RadioGroup rgTarget = v.findViewById(R.id.rgGyroTarget);
@@ -210,7 +204,6 @@ public class MotionControls implements SensorEventListener {
 
         RadioGroup rgMode   = v.findViewById(R.id.rgGyroMode);
 
-        // Load prefs
         boolean enabled = prefs.getBoolean("gyro_enabled", false);
         boolean toLeft = prefs.getBoolean("gyro_to_left_stick", false);
 
@@ -239,7 +232,6 @@ public class MotionControls implements SensorEventListener {
         rgMode.check(mode == 0 ? R.id.rbHoldMode : R.id.rbToggleMode);
 
 
-
         ArrayAdapter<MotionControlsUiUtils.KeyEntry> adapter =
                 MotionControlsUiUtils.buildKeycodeAdapter(ctx, wrap, dark);
 
@@ -249,9 +241,6 @@ public class MotionControls implements SensorEventListener {
         MotionControlsUiUtils.selectKeycodeInSpinner(ctx, spActivator, savedKey);
 
 
-
-
-        // Live push
         Runnable pushAll = () -> {
             if (winHandler == null) return;
             boolean en = cbEnabled.isChecked();
@@ -267,7 +256,7 @@ public class MotionControls implements SensorEventListener {
             winHandler.setGyroToggleMode(rgMode.getCheckedRadioButtonId() == R.id.rbToggleMode);
 
             if (en) register(); else unregister();
-            // No need to call sendGamepadState() here — WinHandler.updateGyroData() pushes on sensor ticks.
+            // No need to call sendGamepadState() here - WinHandler.updateGyroData() pushes on sensor ticks.
         };
 
         cbEnabled.setOnCheckedChangeListener((b, c) -> pushAll.run());
@@ -284,7 +273,6 @@ public class MotionControls implements SensorEventListener {
         });
         rgMode.setOnCheckedChangeListener((g, id) -> pushAll.run());
 
-        // Persist on OK
         cd.setOnConfirmCallback(() -> {
             SharedPreferences.Editor e = prefs.edit();
             e.putBoolean("gyro_enabled", cbEnabled.isChecked());
@@ -307,16 +295,13 @@ public class MotionControls implements SensorEventListener {
         for (int i = 0; i < viewGroup.getChildCount(); i++) {
             View child = viewGroup.getChildAt(i);
             if (child instanceof ViewGroup) {
-                // If the child is a ViewGroup, recursively apply the color
                 setTextColorForDialog((ViewGroup) child, color);
             } else if (child instanceof TextView) {
-                // If the child is a TextView, set its text color
                 ((TextView) child).setTextColor(color);
             }
         }
     }
 
-    // --- helpers -------------------------------------------------------------
 
     private void applyPrefsToHandler(WinHandler h) {
         h.setGyroSensitivityX(prefs.getFloat("gyro_x_sensitivity", 1.0f));
@@ -354,7 +339,6 @@ public class MotionControls implements SensorEventListener {
             List<KeyEntry> items = new java.util.ArrayList<>(codes.length);
             for (int c : codes) items.add(new KeyEntry(c, prettyLabelFor(c)));
 
-            // Real ARGB colors, resolved from resources
             final int collapsedColor = ContextCompat.getColor(appCtx,
                     dark ? android.R.color.white : android.R.color.black);
             final int dropdownColor  = ContextCompat.getColor(appCtx, android.R.color.black);
@@ -409,18 +393,14 @@ public class MotionControls implements SensorEventListener {
             return (pos >= 0 && pos < keycodes.length) ? keycodes[pos] : keycodes[0];
         }
 
-        // --- Helpers ------------------------------------------------------------
 
         private static String prettyLabelFor(int keycode) {
-            // If you already have labels in KeycodeArrays, prefer that.
-            // Otherwise derive something readable from the Android name.
             String raw = android.view.KeyEvent.keyCodeToString(keycode); // e.g. "KEYCODE_BUTTON_L1"
             if (raw == null) return "Key " + keycode;
 
             raw = raw.replace("KEYCODE_BUTTON_", "")
                     .replace("KEYCODE_", "");
 
-            // Common nicer aliases
             switch (keycode) {
                 case KeyEvent.KEYCODE_BUTTON_L1: return "L1";
                 case KeyEvent.KEYCODE_BUTTON_R1: return "R1";
@@ -431,7 +411,6 @@ public class MotionControls implements SensorEventListener {
                 case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
                 case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
             }
-            // Fallback: make it human-ish
             return raw.replace('_', ' ');
         }
     }

@@ -28,7 +28,6 @@ import java.io.OutputStream;
 public abstract class TarCompressorUtils {
     public enum Type {XZ, ZSTD}
 
-    // Interface to define the exclusion filter
     public interface ExclusionFilter {
         boolean shouldInclude(File file);
     }
@@ -249,7 +248,6 @@ public abstract class TarCompressorUtils {
             while ((entry = (TarArchiveEntry) tar.getNextEntry()) != null) {
                 if (!tar.canReadEntryData(entry)) continue;
 
-                // Get the top-level directory name
                 String entryName = entry.getName();
                 if (topLevelDirectory == null) {
                     if (entry.isDirectory()) {
@@ -264,7 +262,6 @@ public abstract class TarCompressorUtils {
                     continue;
                 }
 
-                // Adjust the extraction path to remove the top-level directory
                 String adjustedName = entryName.replaceFirst("^" + topLevelDirectory, "");
                 File file = new File(destination, adjustedName);
 
@@ -296,10 +293,5 @@ public abstract class TarCompressorUtils {
 
 
 }
-
-
-
-
-
 
 

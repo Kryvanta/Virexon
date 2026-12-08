@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
@@ -19,14 +20,17 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Fullscreen external display Presentation rendering VM frames with sRGB colorMode
- * so HDMI / USB-C DP monitors maintain accurate contrast and full-screen aspect fit.
+ * and hardware-accelerated SurfaceCanvas scaling so HDMI / USB-C DP monitors stay responsive.
  */
 public final class VirexonVmPresentation extends Presentation implements SurfaceHolder.Callback {
 
     private SurfaceView surfaceView;
     private volatile boolean surfaceReady = false;
+    private final AtomicBoolean useHardwareCanvas = new AtomicBoolean(true);
     private final Rect srcRect = new Rect();
     private final RectF dstRect = new RectF();
     private final Runnable onReadyOrResized;
@@ -44,10 +48,12 @@ public final class VirexonVmPresentation extends Presentation implements Surface
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            ExternalDisplayHelper.applyOptimalDisplayMode(getWindow(), getDisplay());
         }
         FrameLayout root = new FrameLayout(getContext());
         root.setBackgroundColor(Color.BLACK);
         surfaceView = new SurfaceView(getContext());
+        surfaceView.getHolder().setFormat(PixelFormat.OPAQUE);
         surfaceView.getHolder().addCallback(this);
         root.addView(surfaceView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -65,7 +71,7 @@ public final class VirexonVmPresentation extends Presentation implements Surface
         if (!surfaceReady || surfaceView == null || bitmap == null || bitmap.isRecycled()) {
             return;
         }
-        VmSurfaceRenderer.drawFit(surfaceView.getHolder(), bitmap, paint, srcRect, dstRect);
+        VmSurfaceRenderer.drawFit(surfaceView.getHolder(), bitmap, paint, srcRect, dstRect, useHardwareCanvas);
     }
 
     @Override

@@ -74,7 +74,6 @@ public class ShortcutsFragment extends Fragment {
                 if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
                     Uri uri = result.getData().getData();
                     if (uri != null && currentShortcut != null) {
-                        // This is where you will handle the selected .ico file
                         handleSelectedIcon(uri);
                     }
                 }
@@ -86,7 +85,6 @@ public class ShortcutsFragment extends Fragment {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("image/x-icon"); // Set the primary MIME type for .ico files
 
-        // Provide an array of possible MIME types to be more compatible
         String[] mimeTypes = {"image/x-icon", "image/vnd.microsoft.icon"};
         intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
 
@@ -98,7 +96,6 @@ public class ShortcutsFragment extends Fragment {
                 .setTitle("Custom Icon")
                 .setMessage("You will be prompted to select an icon file. Please choose a valid .ico file.")
                 .setPositiveButton("Continue", (dialog, which) -> {
-                    // This will launch the file picker
                     openIconPicker(shortcut);
                 })
                 .setNegativeButton("Cancel", null)
@@ -112,16 +109,12 @@ public class ShortcutsFragment extends Fragment {
                 iconsDir.mkdirs();
             }
 
-            // Use the shortcut's unique name to create a unique icon filename
             String newIconFileName = currentShortcut.name + "_" + System.currentTimeMillis() + ".ico";
             File newIconFile = new File(iconsDir, newIconFileName);
 
-            // Use the correct copy method from your FileUtils class
             if (FileUtils.copy(getContext(), icoFileUri, newIconFile)) {
-                // Update the shortcut to point to this new icon
                 currentShortcut.setCustomIconPath(newIconFile.getAbsolutePath());
 
-                // Reload the list to show the new icon
                 loadShortcutsList();
                 Toast.makeText(getContext(), "Icon updated successfully.", Toast.LENGTH_SHORT).show();
             } else {
@@ -159,7 +152,6 @@ public class ShortcutsFragment extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-
 
 
         FrameLayout frameLayout = (FrameLayout)inflater.inflate(R.layout.shortcuts_fragment, container, false);
@@ -282,8 +274,6 @@ public class ShortcutsFragment extends Fragment {
     }
 
 
-
-
     private boolean createDesktopFileFromLnk(File lnkFile, Container container) {
         try {
             Log.d("ShortcutCreation", "Processing .lnk: " + lnkFile.getAbsolutePath());
@@ -303,22 +293,16 @@ public class ShortcutsFragment extends Fragment {
                 return false;
             }
 
-            // --- FINAL LOGIC TO MATCH YOUR EXACT EXAMPLE ---
 
-            // 1. Get the app's root files directory to construct the generic path
-            String filesDir = getContext().getFilesDir().getAbsolutePath(); // e.g., /data/user/0/com.winlator.cmod/files
+            String filesDir = getContext().getFilesDir().getAbsolutePath();
             String genericHomePath = filesDir + "/imagefs/home/xuser";
 
-            // 2. Construct the specific, complex WINEPREFIX path
             String winePrefix = genericHomePath + "/.wine/dosdevices/z:" + genericHomePath + "/.wine";
 
-            // 3. To get "\\\\", we need to escape twice. Once for Java, once for the file.
             String escapedTargetPath = targetPath.replace("\\", "\\\\\\\\");
 
-            // 4. Construct the full Exec command
             String execCommand = "env WINEPREFIX=\"" + winePrefix + "\" wine " + escapedTargetPath;
 
-            // 5. Construct the working directory Path using the generic dosdevices path
             File genericDosdevicesDir = new File(genericHomePath, ".wine/dosdevices");
             String driveLetter = targetPath.substring(0, 1).toLowerCase();
             File driveSymlink = new File(genericDosdevicesDir, driveLetter + ":");
@@ -326,10 +310,8 @@ public class ShortcutsFragment extends Fragment {
             String windowsWorkingDir = FileUtils.getDirname(pathAfterDrive);
             String finalWorkingPath = new File(driveSymlink, windowsWorkingDir).getAbsolutePath();
 
-            // 6. Get the executable name for StartupWMClass
             String wmClass = FileUtils.getName(targetPath);
 
-            // 7. Construct the final .desktop file content
             String content =
                     "[Desktop Entry]\n" +
                             "Name=" + lnkName + "\n" +
@@ -354,7 +336,6 @@ public class ShortcutsFragment extends Fragment {
     }
 
 
-
     private void stopFileObservers() {
         for (FileObserver observer : fileObservers) {
             observer.stopWatching();
@@ -373,7 +354,6 @@ public class ShortcutsFragment extends Fragment {
                 for (File f : c.getDesktopDir().listFiles((dir, n) -> n.endsWith(".desktop"))) {
                     try {
                         Shortcut s = new Shortcut(c, f);   // may throw
-                        // very cheap logical sanity check
                         if (s.name == null || s.name.trim().isEmpty()) {
                             throw new IllegalStateException("empty name");
                         }
@@ -392,7 +372,6 @@ public class ShortcutsFragment extends Fragment {
                     "Couldn’t load shortcuts (see log).", Toast.LENGTH_LONG).show();
         }
 
-        // ---- UI update ----
         Collections.sort(shortcuts, (a, b) -> {
             if (a == null || b == null) return 0;
             String an = a.name == null ? "" : a.name;
@@ -403,7 +382,6 @@ public class ShortcutsFragment extends Fragment {
         recyclerView.setAdapter(new ShortcutsAdapter(shortcuts));
         emptyTextView.setVisibility(shortcuts.isEmpty() ? View.VISIBLE : View.GONE);
 
-        // ---- quarantine report ----
         if (!quarantined.isEmpty()) {
             Toast.makeText(getContext(),
                     quarantined.size() + " shortcut(s) ignored (corrupted):",
@@ -413,7 +391,7 @@ public class ShortcutsFragment extends Fragment {
             for (File bad : quarantined) {
                 File dst = new File(bad.getParent(), bad.getName() + ".bad");
                 Toast.makeText(getContext(), bad.getName() + " renamed to " + dst.getName(), Toast.LENGTH_LONG).show();
-                // ignore return value – it’s a best-effort quarantine
+                // ignore return value - it is a best-effort quarantine
                 //noinspection ResultOfMethodCallIgnored
                 bad.renameTo(dst);
             }
@@ -464,7 +442,6 @@ public class ShortcutsFragment extends Fragment {
             if (item.icon != null) {
                 holder.imageView.setImageBitmap(item.icon);
             } else {
-                // Set a default icon if none exists
                 holder.imageView.setImageResource(R.drawable.ic_launcher_foreground); // Create a default icon drawable
             }
             holder.imageView.setOnClickListener(v -> showIconPickerConfirmation(item));            holder.title.setText(item.name);
@@ -472,18 +449,14 @@ public class ShortcutsFragment extends Fragment {
             holder.menuButton.setOnClickListener((v) -> showListItemMenu(v, item));
             holder.innerArea.setOnClickListener((v) -> runFromShortcut(item));
 
-            // Get the context from the item view
             Context context = holder.itemView.getContext();
 
-            // Check if dark mode is enabled
             SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
             boolean isDarkMode = sharedPreferences.getBoolean("dark_mode", true);
 
             if (isDarkMode) {
-                // Set the text color to something light for dark backgrounds
                 holder.title.setTextColor(android.graphics.Color.WHITE);
             } else {
-                // Set the text color to something dark for light backgrounds
                 holder.title.setTextColor(android.graphics.Color.BLACK);
             }
         }
@@ -532,15 +505,12 @@ public class ShortcutsFragment extends Fragment {
                     });
                 }
                 else if (itemId == R.id.shortcut_clone_to_container) {
-                    // Use the ContainerManager to get the list of containers
                     ContainerManager containerManager = new ContainerManager(context);
                     ArrayList<Container> containers = containerManager.getContainers();
 
-                    // Show a container selection dialog
                     showContainerSelectionDialog(containers, new OnContainerSelectedListener() {
                         @Override
                         public void onContainerSelected(Container selectedContainer) {
-                            // Use the selected container to clone the shortcut
                             if (shortcut.cloneToContainer(selectedContainer)) {
                                 Toast.makeText(context, "Shortcut cloned successfully.", Toast.LENGTH_SHORT).show();
                                 loadShortcutsList(); // Reload the shortcuts to show the cloned one
@@ -572,62 +542,46 @@ public class ShortcutsFragment extends Fragment {
             listItemMenu.show();
         }
 
-        // Define the listener interface for selecting a container
         public interface OnContainerSelectedListener {
             void onContainerSelected(Container container);
         }
 
         private void showContainerSelectionDialog(ArrayList<Container> containers, OnContainerSelectedListener listener) {
-            // Create an AlertDialog to show the list of containers
             AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
             builder.setTitle("Select a container");
 
-            // Create an array of container names to display
             String[] containerNames = new String[containers.size()];
             for (int i = 0; i < containers.size(); i++) {
                 containerNames[i] = containers.get(i).getName();
             }
 
-            // Set up the list in the dialog
             builder.setItems(containerNames, (dialog, which) -> {
-                // Call the listener when a container is selected
                 listener.onContainerSelected(containers.get(which));
             });
 
-            // Show the dialog
             builder.show();
         }
-
-
-
-
 
 
         private void runFromShortcut(Shortcut shortcut) {
             Activity activity = getActivity();
 
-            if (!XrActivity.isEnabled(getContext())) {
-                Intent intent = new Intent(activity, XServerDisplayActivity.class);
-                intent.putExtra("container_id", shortcut.container.id);
-                intent.putExtra("shortcut_path", shortcut.file.getPath());
-                intent.putExtra("shortcut_name", shortcut.name); // Add this line to pass the shortcut name
-                // Check if the shortcut has the disableXinput value; if not, default to false.
-                String disableXinputValue = shortcut.getExtra("disableXinput", "0"); // Get value from shortcut or use "0" (false) by default
-                intent.putExtra("disableXinput", disableXinputValue); // Use the actual value from the shortcut
-                activity.startActivity(intent);
-            }
-            else XrActivity.openIntent(activity, shortcut.container.id, shortcut.file.getPath());
+            Intent intent = new Intent(activity, XServerDisplayActivity.class);
+            intent.putExtra("container_id", shortcut.container.id);
+            intent.putExtra("shortcut_path", shortcut.file.getPath());
+            intent.putExtra("shortcut_name", shortcut.name); // Add this line to pass the shortcut name
+            String disableXinputValue = shortcut.getExtra("disableXinput", "0"); // Get value from shortcut or use "0" (false) by default
+            intent.putExtra("disableXinput", disableXinputValue); // Use the actual value from the shortcut
+            activity.startActivity(intent);
         }
 
         private void exportShortcutToFrontend(Shortcut shortcut) {
-            // Check for a custom frontend export path in shared preferences
             SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(getContext());
             String uriString = sharedPreferences.getString("frontend_export_uri", null);
 
             File frontendDir;
 
             if (uriString != null) {
-                // If custom URI is set, use it
                 Uri folderUri = Uri.parse(uriString);
                 DocumentFile pickedDir = DocumentFile.fromTreeUri(getContext(), folderUri);
 
@@ -636,11 +590,9 @@ public class ShortcutsFragment extends Fragment {
                     return;
                 }
 
-                // Convert DocumentFile to a File object for further processing
                 frontendDir = new File(FileUtils.getFilePathFromUri(getContext(), folderUri));
             } else {
-                // Default to Downloads\Winlator\Frontend if no custom URI is set
-                frontendDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Winlator/Frontend");
+                frontendDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Virexon/Frontend");
                 if (!frontendDir.exists() && !frontendDir.mkdirs()) {
                     Toast.makeText(getContext(), "Failed to create default directory", Toast.LENGTH_SHORT).show();
                     return;
@@ -648,43 +600,18 @@ public class ShortcutsFragment extends Fragment {
             }
 
 
-            // Check for FRONTEND_INSTRUCTIONS.txt
             File instructionsFile = new File(frontendDir, "FRONTEND_INSTRUCTIONS.txt");
-            if (true) {
-                try (FileWriter writer = new FileWriter(instructionsFile, false)) {
-                    writer.write("Instructions for adding Winlator shortcuts to Frontends:\n\n");
-                    writer.write("Daijisho:\n\n");
-                    writer.write("1. Open Daijisho\n");
-                    writer.write("2. Navigate to the Settings tab.\n");
-                    writer.write("3. Navigate to Settings\\Library\n");
-                    writer.write("4. Select, Import from Pegasus\n");
-                    writer.write("5. Add the metadata.pegasus.txt file located in this directory (Downloads\\Winlator\\Frontend)\n");
-                    writer.write("6. Set the Sync path to Downloads\\Winlator\\Frontend\n");
-                    writer.write("7. Start your game!\n\n");
-                    writer.write("Beacon:\n\n");
-                    writer.write("1. Navigate to Settings\n");
-                    writer.write("2. Click the + Icon\n");
-                    writer.write("3. Set the following values:\n\n");
-                    writer.write("Platform Type: Custom\n");
-                    writer.write("Name: Windows (or Winlator, whatever you prefer)\n");
-                    writer.write("Short name: windows\n");
-                    writer.write("Player app: Select Winlator Cmod (or whichever fork you are using that has adopted this code)\n");
-                    writer.write("ROMs folder: Use Android FilePicker to select the Downloads\\Winlator\\Frontend directory\n");
-                    writer.write("Expand Advanced:\n");
-                    writer.write("File handling: Default\n");
-                    writer.write("Use custom launch: True\n");
-                    writer.write("am start command: am start -n " + BuildConfig.APPLICATION_ID + "/com.winlator.cmod.XServerDisplayActivity -e shortcut_path {file_path}\n\n");
-                    writer.write("4. Click Save\n");
-                    writer.write("5. Scan the folder for your game\n");
-                    writer.write("6. Launch your game!\n");
-                    writer.flush();
-                    Log.d("ShortcutsFragment", "FRONTEND_INSTRUCTIONS.txt created successfully.");
-                } catch (IOException e) {
-                    Log.e("ShortcutsFragment", "Failed to create FRONTEND_INSTRUCTIONS.txt", e);
-                }
+            try (FileWriter writer = new FileWriter(instructionsFile, false)) {
+                writer.write("Launching Virexon shortcuts from external launchers:\n\n");
+                writer.write("Directory: Downloads\\Virexon\\Frontend\n");
+                writer.write("Metadata file: metadata.pegasus.txt\n");
+                writer.write("Launch command: am start -n " + BuildConfig.APPLICATION_ID + "/com.winlator.cmod.XServerDisplayActivity -e shortcut_path {file_path}\n");
+                writer.flush();
+                Log.d("ShortcutsFragment", "FRONTEND_INSTRUCTIONS.txt created successfully.");
+            } catch (IOException e) {
+                Log.e("ShortcutsFragment", "Failed to create FRONTEND_INSTRUCTIONS.txt", e);
             }
 
-            // Check for metadata.pegasus.txt
             File metadataFile = new File(frontendDir, "metadata.pegasus.txt");
             try (FileWriter writer = new FileWriter(metadataFile, false)) {
                 writer.write("collection: Windows\n");
@@ -702,7 +629,6 @@ public class ShortcutsFragment extends Fragment {
                 Log.e("ShortcutsFragment", "Failed to create or update metadata.pegasus.txt", e);
             }
 
-            // Create the export file in the Frontend directory
             File exportFile = new File(frontendDir, shortcut.file.getName());
 
             boolean fileExists = exportFile.exists();
@@ -711,12 +637,10 @@ public class ShortcutsFragment extends Fragment {
             try {
                 List<String> lines = new ArrayList<>();
 
-                // Read the original file or existing file if it exists
                 try (BufferedReader reader = new BufferedReader(new FileReader(shortcut.file))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
                         if (line.startsWith("container_id=")) {
-                            // Replace the existing container_id line
                             lines.add("container_id=" + shortcut.container.id);
                             containerIdFound = true;
                         } else {
@@ -725,12 +649,10 @@ public class ShortcutsFragment extends Fragment {
                     }
                 }
 
-                // If no container_id was found, add it
                 if (!containerIdFound) {
                     lines.add("container_id=" + shortcut.container.id);
                 }
 
-                // Write the contents to the export file
                 try (FileWriter writer = new FileWriter(exportFile, false)) {
                     for (String line : lines) {
                         writer.write(line + "\n");
@@ -740,7 +662,6 @@ public class ShortcutsFragment extends Fragment {
 
                 Log.d("ShortcutsFragment", "Shortcut exported successfully to " + exportFile.getPath());
 
-                // Determine the toast message
                 String message;
                 if (fileExists) {
                     message = "Frontend Shortcut Updated at " + exportFile.getPath();
@@ -748,7 +669,6 @@ public class ShortcutsFragment extends Fragment {
                     message = "Frontend Shortcut Exported to " + exportFile.getPath();
                 }
 
-                // Show a toast message to the user
                 Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
 
             } catch (IOException e) {
@@ -766,7 +686,6 @@ public class ShortcutsFragment extends Fragment {
             long totalPlaytime = playtimePrefs.getLong(playtimeKey, 0);
             int playCount = playtimePrefs.getInt(playCountKey, 0);
 
-            // Convert playtime to human-readable format
             long seconds = (totalPlaytime / 1000) % 60;
             long minutes = (totalPlaytime / (1000 * 60)) % 60;
             long hours = (totalPlaytime / (1000 * 60 * 60)) % 24;
@@ -774,7 +693,6 @@ public class ShortcutsFragment extends Fragment {
 
             String playtimeFormatted = String.format("%dd %02dh %02dm %02ds", days, hours, minutes, seconds);
 
-            // Create the properties dialog
             ContentDialog dialog = new ContentDialog(getContext(), R.layout.shortcut_properties_dialog);
             dialog.setTitle("Properties");
 
@@ -794,8 +712,6 @@ public class ShortcutsFragment extends Fragment {
 
             dialog.show();
         }
-
-
 
 
     }
@@ -840,8 +756,8 @@ public class ShortcutsFragment extends Fragment {
                 androidx.core.content.ContextCompat.getSystemService(
                         requireContext(), ShortcutManager.class);
 
-        if (sm == null) {                    // ⇦ grace-fully bail out on devices
-            Log.w("ShortcutsFragment",       //    that don’t expose ShortcutManager
+        if (sm == null) {
+            Log.w("ShortcutsFragment",
                     "ShortcutManager not available; cannot update pinned shortcut");
             return;
         }

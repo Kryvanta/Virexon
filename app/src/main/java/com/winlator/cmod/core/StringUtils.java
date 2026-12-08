@@ -73,10 +73,8 @@ public class StringUtils {
             return "";
         }
 
-        // Replace backslashes with double backslashes
         String escapedPath = path.replace("\\", "\\\\");
 
-        // Replace spaces with escaped spaces
         escapedPath = escapedPath.replace(" ", "\\ ");
 
         return escapedPath;

@@ -17,10 +17,8 @@ public class Downloader {
             URLConnection connection = url.openConnection();
             connection.connect();
 
-            // download the file
             InputStream input = url.openStream();
 
-            // Output stream
             OutputStream output = new FileOutputStream(file.getAbsolutePath());
 
             byte[] data = new byte[1024];
@@ -30,10 +28,8 @@ public class Downloader {
                 output.write(data, 0, count);
             }
 
-            // flushing output
             output.flush();
 
-            // closing streams
             output.close();
             input.close();
             return true;

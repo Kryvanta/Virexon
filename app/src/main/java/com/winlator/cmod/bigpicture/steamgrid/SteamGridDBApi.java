@@ -14,7 +14,6 @@ public interface SteamGridDBApi {
             @Path("term") String searchTerm
     );
 
-    // Updated method to fetch grids by game ID with filters
     @GET("grids/game/{gameId}")
     Call<SteamGridGridsResponse> getGridsByGameId(
             @Header("Authorization") String authToken,
@@ -23,8 +22,6 @@ public interface SteamGridDBApi {
             @Query("dimensions") String dimensions,   // Example: "600x900"
             @Query("types") String types              // Example: "static"
     );
-
-
 
 
 }

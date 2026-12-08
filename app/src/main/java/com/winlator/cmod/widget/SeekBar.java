@@ -141,44 +141,35 @@ public class SeekBar extends AppCompatImageView {
         super.onDraw(canvas);
         Log.d("SeekBar", "onDraw called with value: " + getValue());
 
-        // Calculate the center Y position for the bar and thumb
         float centerY = getHeight() / 2.0f;
 
-        // Set up the paint for the bar
         paint.setColor(colorPrimary);
         paint.setStyle(Paint.Style.FILL);
 
-        // Draw the background bar
         float left = thumbRadius;
         float right = getWidth() - thumbRadius;
         rect.set(left, centerY - barHeight / 2, right, centerY + barHeight / 2);
         canvas.drawRoundRect(rect, barHeight / 2, barHeight / 2, paint);
 
-        // Calculate the width of the progress bar based on the normalized value
         float progressWidth = left + normalizedValue * (right - left);
 
-        // Draw the progress bar
         paint.setColor(colorSecondary);
         rect.set(left, centerY - barHeight / 2, progressWidth, centerY + barHeight / 2);
         canvas.drawRoundRect(rect, barHeight / 2, barHeight / 2, paint);
 
-        // Draw the thumb
         float thumbX = progressWidth;
         paint.setColor(Color.WHITE);
         canvas.drawCircle(thumbX, centerY, thumbRadius, paint);
 
-        // Draw the thumb's inner circle for the glossy effect
         paint.setColor(getThumbHoleColor());
         canvas.drawCircle(thumbX, centerY, thumbRadius * 0.5f, paint);
 
-        // Draw the value text above the thumb
         String valueText = decimalFormat.format(getValue()) + (suffix != null ? suffix : "");
         paint.setColor(textColor);
         paint.setTextSize(textSize);
         paint.setTextAlign(Paint.Align.CENTER);
         canvas.drawText(valueText, thumbX, centerY - thumbRadius - textSize / 2, paint);
 
-        // Draw the glossy effect gradient if it hasn't been created yet
         if (glossyEffectGradient == null) {
             glossyEffectGradient = new LinearGradient(
                     0, 0, 0, getHeight(),
@@ -225,12 +216,10 @@ public class SeekBar extends AppCompatImageView {
         normalizedValue = Mathf.roundTo(newValue, step / (maxValue - minValue));
     }
 
-    // Listener for changes in value
     public interface OnValueChangeListener {
         void onValueChangeListener(SeekBar seekBar, float value);
     }
 
-    // Change from private to public
     public int getThumbHoleColor() {
         int r = Mathf.clamp(Color.red(colorSecondary) - 30, 0, 255);
         int g = Mathf.clamp(Color.green(colorSecondary) - 30, 0, 255);

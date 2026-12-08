@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Virexon Laptop Mode 2.0</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #101010;
+      --elevated: #212121;
+      --border: #262626;
+      --accent: #0A84FF;
+      --accent-bright: #409CFF;
+      --text: #FFFFFF;
+      --muted: #ABABAB;
+      --success: #30D158;
+      --danger: #FF453A;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+    #bar {
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      z-index: 10;
+    }
+    :fullscreen #bar { display: none; }
+    .brand { font-weight: 700; letter-spacing: 0.2px; }
+    #st {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #181818;
+      border: 1px solid var(--border);
+    }
+    #st.ok { color: var(--success); border-color: rgba(48, 209, 88, 0.35); }
+    #st.err { color: var(--danger); border-color: rgba(255, 69, 58, 0.35); }
+    .dav { color: var(--muted); font-size: 11px; }
+    .dav code {
+      background: #181818;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--accent-bright);
+      user-select: text;
+    }
+    input {
+      background: #161616;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      width: 190px;
+      font-size: 12px;
+    }
+    button {
+      background: var(--accent);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    button.sec { background: var(--elevated); }
+    button.warn { background: #7f1d1d; border-color: rgba(255, 69, 58, 0.35); }
+    button:hover { filter: brightness(1.12); }
+    #wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
+    }
+    #canvas, #video, #mjpg {
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      touch-action: none;
+      cursor: crosshair;
+      outline: none;
+    }
+    #hint {
+      position: absolute;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(16, 16, 16, 0.9);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <span class="brand">Virexon</span>
+    <span id="st">Connecting...</span>
+    <span class="dav">{{WEBDAV}}</span>
+    <button class="sec" onclick="cad()">Ctrl+Alt+Del</button>
+    <button class="sec" onclick="combo([0xffeb])">Win</button>
+    <button class="sec" onclick="combo([0xffbf])">F2</button>
+    <button class="sec" onclick="combo([0xffc9])">F12</button>
+    <button class="sec" onclick="pwr('pause')">Pause</button>
+    <button class="sec" onclick="pwr('resume')">Resume</button>
+    <button class="warn" onclick="if(confirm('Send ACPI Shutdown?'))pwr('acpi')">ACPI Off</button>
+    <button id="audBtn" class="sec" onclick="toggleAudio()">Audio: Off</button>
+    <button class="sec" onclick="fs()">Fullscreen</button>
+    <input id="clip" placeholder="Clipboard sync...">
+    <button onclick="sendClip()">Send</button>
+  </div>
+  <div id="wrap">
+    <canvas id="canvas" tabindex="0"></canvas>
+    <video id="video" tabindex="0" muted playsinline autoplay></video>
+    <img id="mjpg" tabindex="0" draggable="false" alt="Virexon VM">
+    <div id="hint">Waiting for VM video stream...</div>
+  </div>
+  <script src="/mse.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const FLAG_KEY = 2;
+    const FLAG_AUDIO = 0x80;
+    const st = document.getElementById('st');
+    const hint = document.getElementById('hint');
+    const audBtn = document.getElementById('audBtn');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const video = document.getElementById('video');
+    const mjpg = document.getElementById('mjpg');
+    const clipInput = document.getElementById('clip');
+
+    const forced = new URLSearchParams(location.search).get('mode');
+    const hasWebCodecs = typeof VideoDecoder === 'function' && window.isSecureContext;
+    const hasMse = typeof window.MsePlayer === 'function' && MsePlayer.supported();
+    const mode = forced === 'mjpeg'
+      ? 'mjpeg'
+      : (forced === 'mse' && hasMse)
+        ? 'mse'
+        : hasWebCodecs
+          ? 'webcodecs'
+          : (hasMse ? 'mse' : 'mjpeg');
+
+    const activeEl = mode === 'webcodecs' ? canvas : (mode === 'mse' ? video : mjpg);
+    activeEl.style.display = 'block';
+
+    let fw = 1280;
+    let fh = 720;
+    let ws = null;
+    let connected = false;
+    let decoder = null;
+    let mse = null;
+    let pendingFrame = null;
+    let frames = 0;
+    let fps = 0;
+    let rttMs = null;
+    let lastMoveMs = 0;
+    let reconnectTimer = null;
+    let audioCtx = null;
+    let audioEnabled = false;
+    let nextAudioTime = 0;
+
+    function updateAudioBtn() {
+      audBtn.textContent = audioEnabled ? 'Audio: On' : 'Audio: Off';
+      audBtn.className = audioEnabled ? '' : 'sec';
+    }
+
+    window.toggleAudio = () => {
+      audioEnabled = !audioEnabled;
+      nextAudioTime = 0;
+      if (audioEnabled) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) {
+          audioEnabled = false;
+          updateAudioBtn();
+          return;
+        }
+        if (!audioCtx || audioCtx.state === 'closed') {
+          audioCtx = new AudioCtor({ latencyHint: 'interactive' });
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } else if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      updateAudioBtn();
+    };
+
+    function handleAudio(buf) {
+      if (!audioEnabled || !audioCtx || audioCtx.state !== 'running' || buf.byteLength <= 4) return;
+      const view = new DataView(buf);
+      const sampleRate = view.getUint16(1) || 44100;
+      const channels = Math.max(1, Math.min(2, view.getUint8(3)));
+      const pcmBytes = buf.byteLength - 4;
+      const samplesPerCh = Math.floor(pcmBytes / (2 * channels));
+      if (samplesPerCh <= 0) return;
+
+      const audioBuf = audioCtx.createBuffer(channels, samplesPerCh, sampleRate);
+      const outChannels = [];
+      for (let c = 0; c < channels; c++) {
+        outChannels.push(audioBuf.getChannelData(c));
+      }
+      let offset = 4;
+      for (let i = 0; i < samplesPerCh; i++) {
+        for (let c = 0; c < channels; c++) {
+          outChannels[c][i] = view.getInt16(offset, true) / 32768.0;
+          offset += 2;
+        }
+      }
+
+      const now = audioCtx.currentTime;
+      if (nextAudioTime < now || (nextAudioTime - now) > 0.14) {
+        nextAudioTime = now + 0.04;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(audioCtx.destination);
+      src.start(nextAudioTime);
+      nextAudioTime += audioBuf.duration;
+    }
+
+    function setStatus(text, ok) {
+      st.textContent = text;
+      st.className = ok ? 'ok' : 'err';
+    }
+
+    function updateHud() {
+      if (!connected && mode !== 'mjpeg') return;
+      const rttPart = rttMs !== null ? ` | ${rttMs}ms` : '';
+      const fpsPart = mode === 'mjpeg' ? '' : ` | ${fps} fps`;
+      setStatus(`${mode.toUpperCase()} | ${fw}x${fh}${fpsPart}${rttPart}`, true);
+    }
+
+    setInterval(() => {
+      fps = frames;
+      frames = 0;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: 'ping', ts: Date.now() }));
+      }
+      updateHud();
+    }, 1000);
+
+    function requestKeyFrame() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'keyframe' }));
+      }
+    }
+
+    function codecFromAnnexB(data) {
+      for (let i = 0; i + 4 < data.length; i++) {
+        if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1) {
+          const nal = i + 3;
+          if ((data[nal] & 0x1f) === 7 && nal + 3 < data.length) {
+            const hex = b => b.toString(16).padStart(2, '0');
+            return `avc1.${hex(data[nal + 1])}${hex(data[nal + 2])}${hex(data[nal + 3])}`;
+          }
+        }
+      }
+      return null;
+    }
+
+    function drawFrame() {
+      const frame = pendingFrame;
+      pendingFrame = null;
+      if (!frame) return;
+      hint.style.display = 'none';
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+        canvas.width = frame.displayWidth;
+        canvas.height = frame.displayHeight;
+      }
+      ctx.drawImage(frame, 0, 0);
+      frame.close();
+      frames++;
+    }
+
+    function createDecoder(codec) {
+      decoder = new VideoDecoder({
+        output(frame) {
+          if (pendingFrame) {
+            pendingFrame.close();
+          } else {
+            requestAnimationFrame(drawFrame);
+          }
+          pendingFrame = frame;
+        },
+        error() {
+          decoder = null;
+          requestKeyFrame();
+        },
+      });
+      decoder.configure({ codec, optimizeForLatency: true });
+    }
+
+    function handleVideo(buf) {
+      const view = new DataView(buf);
+      const flags = view.getUint8(0);
+      const timestamp = Number(view.getBigInt64(1));
+      const data = new Uint8Array(buf, 9);
+      const key = (flags & FLAG_KEY) !== 0;
+
+      if (mode === 'mse') {
+        if (!mse) {
+          const player = new MsePlayer(video, () => {
+            if (mse !== player) return;
+            player.close();
+            mse = null;
+            requestKeyFrame();
+          });
+          mse = player;
+        }
+        mse.push(data, timestamp, key);
+        return;
+      }
+
+      if (decoder && decoder.state !== 'closed' && decoder.decodeQueueSize > 8) {
+        decoder.close();
+        decoder = null;
+        if (!key) requestKeyFrame();
+      }
+      if (!decoder || decoder.state === 'closed') {
+        if (!key) return;
+        const codec = codecFromAnnexB(data);
+        if (!codec) return;
+        createDecoder(codec);
+      }
+      try {
+        decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp, data }));
+      } catch (_) {
+        try { decoder.close(); } catch (__) {}
+        decoder = null;
+        requestKeyFrame();
+      }
+    }
+
+    function handleText(msg) {
+      if (msg.type === 'hello') {
+        if (msg.width > 0 && msg.height > 0) {
+          fw = msg.width;
+          fh = msg.height;
+        }
+        if (pendingFrame) { pendingFrame.close(); pendingFrame = null; }
+        if (decoder && decoder.state !== 'closed') { decoder.close(); decoder = null; }
+        if (mse) { mse.close(); mse = null; }
+        updateHud();
+      } else if (msg.type === 'pong' && typeof msg.ts === 'number') {
+        rttMs = Math.max(0, Date.now() - msg.ts);
+        updateHud();
+      } else if (msg.type === 'clip' && typeof msg.text === 'string') {
+        if (document.activeElement !== clipInput) {
+          clipInput.value = msg.text;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText && document.hasFocus()) {
+          navigator.clipboard.writeText(msg.text).catch(() => {});
+        }
+      }
+    }
+
+    if (mode === 'mse' && 'requestVideoFrameCallback' in video) {
+      const onVideoFrame = () => {
+        frames++;
+        hint.style.display = 'none';
+        video.requestVideoFrameCallback(onVideoFrame);
+      };
+      video.requestVideoFrameCallback(onVideoFrame);
+    }
+
+    function connect(attempt = 0) {
+      if (mode === 'mjpeg') {
+        connected = true;
+        mjpg.onload = () => { hint.style.display = 'none'; };
+        mjpg.src = '/stream.mjpg';
+        async function pollStatus() {
+          try {
+            const r = await fetch('/api/status');
+            if (!r.ok) {
+              setStatus('Auth/Off', false);
+              return;
+            }
+            const j = await r.json();
+            if (j.width > 0 && j.height > 0) {
+              fw = j.width;
+              fh = j.height;
+            }
+            updateHud();
+          } catch (_) {
+            setStatus('Offline', false);
+          }
+        }
+        setInterval(pollStatus, 2000);
+        pollStatus();
+        return;
+      }
+
+      connected = false;
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => {
+        connected = true;
+        setStatus(`${mode.toUpperCase()} | Connected`, true);
+      };
+      ws.onmessage = e => {
+        if (typeof e.data === 'string') {
+          const msg = JSON.parse(e.data);
+          if (msg.type === 'hello') attempt = 0;
+          handleText(msg);
+        } else if ((new DataView(e.data).getUint8(0) & FLAG_AUDIO) !== 0) {
+          handleAudio(e.data);
+        } else {
+          handleVideo(e.data);
+        }
+      };
+      ws.onclose = () => {
+        connected = false;
+        if (decoder && decoder.state !== 'closed') decoder.close();
+        decoder = null;
+        if (mse) { mse.close(); mse = null; }
+        setStatus('Reconnecting...', false);
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => connect(Math.min(attempt + 1, 6)), 1000);
+      };
+    }
+
+    function sendMsg(obj, fallbackQuery, fallbackBody) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(obj));
+      } else if (fallbackQuery) {
+        fetch('/api/input?' + fallbackQuery, { method: 'POST', body: fallbackBody || '' }).catch(() => {});
+      }
+    }
+
+    function toGuestXY(e) {
+      const r = activeEl.getBoundingClientRect();
+      const srcW = (mode === 'webcodecs' && canvas.width > 0) ? canvas.width
+        : (mode === 'mse' && video.videoWidth > 0) ? video.videoWidth
+        : fw;
+      const srcH = (mode === 'webcodecs' && canvas.height > 0) ? canvas.height
+        : (mode === 'mse' && video.videoHeight > 0) ? video.videoHeight
+        : fh;
+      const scale = Math.min(r.width / Math.max(1, srcW), r.height / Math.max(1, srcH));
+      const dispW = srcW * scale;
+      const dispH = srcH * scale;
+      const offX = r.left + (r.width - dispW) * 0.5;
+      const offY = r.top + (r.height - dispH) * 0.5;
+      const nx = Math.max(0, Math.min(1, (e.clientX - offX) / Math.max(1, dispW)));
+      const ny = Math.max(0, Math.min(1, (e.clientY - offY) / Math.max(1, dispH)));
+      return [
+        Math.max(0, Math.min(fw - 1, Math.round(nx * fw))),
+        Math.max(0, Math.min(fh - 1, Math.round(ny * fh))),
+      ];
+    }
+
+    function maskFromButtons(b) {
+      return ((b & 1) ? 1 : 0) | ((b & 4) ? 2 : 0) | ((b & 2) ? 4 : 0);
+    }
+
+    activeEl.addEventListener('mousemove', e => {
+      const now = performance.now();
+      if (now - lastMoveMs < 16) return;
+      lastMoveMs = now;
+      const [x, y] = toGuestXY(e);
+      const m = maskFromButtons(e.buttons);
+      sendMsg({ t: 'ptr', m, x, y }, `op=ptr&m=${m}&x=${x}&y=${y}`);
+    });
+    activeEl.addEventListener('mousedown', e => {
+      e.preventDefault();
+      activeEl.focus();
+      const [x, y] = toGuestXY(e);
+      const m = maskFromButtons(e.buttons);
+      sendMsg({ t: 'ptr', m, x, y }, `op=ptr&m=${m}&x=${x}&y=${y}`);
+    });
+    activeEl.addEventListener('mouseup', e => {
+      e.preventDefault();
+      const [x, y] = toGuestXY(e);
+      const m = maskFromButtons(e.buttons);
+      sendMsg({ t: 'ptr', m, x, y }, `op=ptr&m=${m}&x=${x}&y=${y}`);
+    });
+    activeEl.addEventListener('contextmenu', e => e.preventDefault());
+    activeEl.addEventListener('wheel', e => {
+      e.preventDefault();
+      const [x, y] = toGuestXY(e);
+      const up = e.deltaY < 0;
+      sendMsg({ t: 'scroll', x, y, up }, `op=scroll&x=${x}&y=${y}&up=${up ? 1 : 0}`);
+    }, { passive: false });
+
+    const km = {
+      Enter: 0xff0d, Backspace: 0xff08, Tab: 0xff09, Escape: 0xff1b, Delete: 0xffff,
+      ArrowLeft: 0xff51, ArrowUp: 0xff52, ArrowRight: 0xff53, ArrowDown: 0xff54,
+      Home: 0xff50, End: 0xff57, PageUp: 0xff55, PageDown: 0xff56,
+      Shift: 0xffe1, Control: 0xffe3, Alt: 0xffe9, Meta: 0xffeb,
+      F1: 0xffbe, F2: 0xffbf, F3: 0xffc0, F4: 0xffc1, F5: 0xffc2, F6: 0xffc3,
+      F7: 0xffc4, F8: 0xffc5, F9: 0xffc6, F10: 0xffc7, F11: 0xffc8, F12: 0xffc9,
+    };
+
+    function keyToKeysym(e) {
+      if (km[e.key]) return km[e.key];
+      if (e.key.length === 1) {
+        const c = e.key.charCodeAt(0);
+        if (c >= 32 && c <= 126) return c;
+      }
+      return 0;
+    }
+
+    window.addEventListener('keydown', e => {
+      if (document.activeElement === clipInput) return;
+      const ks = keyToKeysym(e);
+      if (ks) {
+        e.preventDefault();
+        sendMsg({ t: 'key', down: true, ks }, `op=key&down=1&ks=${ks}`);
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (document.activeElement === clipInput) return;
+      const ks = keyToKeysym(e);
+      if (ks) {
+        e.preventDefault();
+        sendMsg({ t: 'key', down: false, ks }, `op=key&down=0&ks=${ks}`);
+      }
+    });
+
+    window.combo = ksList => {
+      for (const ks of ksList) sendMsg({ t: 'key', down: true, ks }, `op=key&down=1&ks=${ks}`);
+      for (const ks of ksList.slice().reverse()) sendMsg({ t: 'key', down: false, ks }, `op=key&down=0&ks=${ks}`);
+    };
+    window.cad = () => window.combo([0xffe3, 0xffe9, 0xffff]);
+    window.pwr = op => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: 'power', op }));
+      } else {
+        fetch('/api/power?op=' + encodeURIComponent(op), { method: 'POST' }).catch(() => {});
+      }
+    };
+    window.fs = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    };
+    window.sendClip = () => {
+      const v = clipInput.value;
+      if (v) sendMsg({ t: 'clip', text: v }, 'op=clip', v);
+    };
+
+    connect();
+  })();
+  </script>
+</body>
+</html>

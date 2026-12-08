@@ -62,7 +62,6 @@ public class TouchpadView extends View {
 
     private boolean touchscreenMouseDisabled = false;
 
-    // Flag to control touchpad vs touchscreen mode
 
     @SuppressLint("ResourceType")
     public TouchpadView(Context context, XServer xServer, Handler timeoutHandler, Runnable hideControlsRunnable) {
@@ -79,13 +78,11 @@ public class TouchpadView extends View {
         setFocusableInTouchMode(true);
         setPointerIcon(PointerIcon.load(getResources(), R.drawable.hidden_pointer_arrow));
         updateXform(AppUtils.getScreenWidth(), AppUtils.getScreenHeight(), xServer.screenInfo.width, xServer.screenInfo.height);
-        // Initialize SharedPreferences here
         this.preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         this.timeoutHandler = timeoutHandler; // Store the reference to timeout handler
         this.hideControlsRunnable = hideControlsRunnable; // Store the reference to the hide controls runnable
 
-        // Set up the generic motion listener for hover events
         setOnGenericMotionListener(new OnGenericMotionListener() {
             @Override
             public boolean onGenericMotion(View v, MotionEvent event) {
@@ -161,10 +158,6 @@ public class TouchpadView extends View {
         }
     }
 
-//    public void setTouchscreenMode(boolean isTouchscreenMode) {
-//        this.isTouchscreenMode = isTouchscreenMode;
-//    }
-
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         boolean isTouchscreenMode = preferences.getBoolean("touchscreen_toggle", false);
@@ -191,11 +184,8 @@ public class TouchpadView extends View {
 
 
     private void resetTouchscreenTimeout() {
-        //Log.d("TouchpadView", "Touch detected, resetting timeout.");
         if (timeoutHandler != null && hideControlsRunnable != null) {
-            // Cancel any pending hide requests
             timeoutHandler.removeCallbacks(hideControlsRunnable);
-            // Post a new request to hide the controls after 5 seconds
             timeoutHandler.postDelayed(hideControlsRunnable, 5000); // Adjust timeout as necessary
         }
     }
@@ -264,7 +254,6 @@ public class TouchpadView extends View {
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
     }
-
 
 
     private boolean handleTouchpadEvent(MotionEvent event) {
@@ -395,7 +384,6 @@ public class TouchpadView extends View {
         else
             xServer.injectPointerMove((int) transformedPoint[0], (int) transformedPoint[1]);
 
-        // Handle long press for right click (or use a dedicated method to detect long press)
         if (event.getPointerCount() == 1) {
             if (xServer.isRelativeMouseMovement())
                 xServer.getWinHandler().mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
@@ -444,7 +432,6 @@ public class TouchpadView extends View {
             }
         }
     }
-
 
 
     private void handleFingerUp(Finger finger1) {

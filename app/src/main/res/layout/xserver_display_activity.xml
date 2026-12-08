@@ -115,13 +115,4 @@
         app:itemIconTint="@color/monolith_accent"
         app:itemTextColor="@color/monolith_text_primary"
         app:menu="@menu/xserver_menu" />
-
-    <EditText
-        android:id="@+id/XRTextInput"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:autofillHints="no"
-        android:inputType="textMultiLine"
-        android:visibility="gone"
-        tools:ignore="LabelFor" />
 </androidx.drawerlayout.widget.DrawerLayout>

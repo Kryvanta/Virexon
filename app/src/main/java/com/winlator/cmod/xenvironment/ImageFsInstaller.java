@@ -91,7 +91,6 @@ public abstract class ImageFsInstaller {
             if (success) {
                 rewriteLegacyImageFsConfigs(activity, rootDir);
                 installWineFromAssets(activity);
-//                installGuestLibs(activity); // If evshim.tzst ends up being used
                 imageFs.createImgVersionFile(LATEST_VERSION);
                 resetContainerImgVersions(activity);
             }
@@ -126,11 +125,9 @@ public abstract class ImageFsInstaller {
             });
 
 
-
             if (success) {
                 rewriteLegacyImageFsConfigs(activity, rootDir);
                 installWineFromAssets(activity);
-//                installGuestLibs(activity); // If evshim.tzst ends up being used
                 imageFs.createImgVersionFile(LATEST_VERSION);
                 resetContainerImgVersions(activity);
             }
@@ -151,14 +148,10 @@ public abstract class ImageFsInstaller {
     public static void installIfNeeded(final MainActivity activity, final Runnable onCompletion) {
         ImageFs imageFs = ImageFs.find(activity);
 
-        // Fresh Install. The imagefs is not valid/doesn't exist.
         if (!imageFs.isValid()) {
-            // Silently install without showing a warning dialog.
             installFromAssets(activity, onCompletion);
         }
-        // Update. The imagefs exists but is an old version.
         else if (imageFs.getVersion() < LATEST_VERSION) {
-            // Show the warning dialog because the user is updating.
             String htmlMessageString = activity.getString(R.string.system_update_warning);
             CharSequence formattedMessage;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -176,7 +169,6 @@ public abstract class ImageFsInstaller {
                     })
                     .show();
         }
-        // Already Up-to-Date.
         else if (onCompletion != null) {
             onCompletion.run();
         }
@@ -211,19 +203,15 @@ public abstract class ImageFsInstaller {
     }
 
     private static void installGuestLibs(Context ctx) {
-        final String ASSET_TAR = "evshim.tzst";          // ➊  add this to assets/
+        final String ASSET_TAR = "evshim.tzst";
         File imagefs = new File(ctx.getFilesDir(), "imagefs");
-        // ➋  Unpack straight into imagefs, preserving relative paths.
-        try (InputStream in  = ctx.getAssets().open(ASSET_TAR)) {
-            TarCompressorUtils.extract(
-                    TarCompressorUtils.Type.ZSTD,      // you said .tzst
-                    in, imagefs);                      // helper already exists in the project
+        try (InputStream in = ctx.getAssets().open(ASSET_TAR)) {
+            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, in, imagefs);
         } catch (IOException e) {
             Log.e("ImageFsInstaller", "evshim deploy failed", e);
             return;
         }
 
-        // ➌  Make sure the new libs are world-readable / executable
         chmod(new File(imagefs, "lib/libevshim.so"));
         chmod(new File(imagefs, "lib/libSDL2.so"));
         chmod(new File(imagefs, "lib/libSDL2-2.0.so"));

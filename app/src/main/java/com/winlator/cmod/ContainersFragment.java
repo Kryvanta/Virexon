@@ -350,7 +350,6 @@ public class ContainersFragment extends Fragment {
         menu.clear();
         inflater.inflate(R.menu.containers_menu, menu);
 
-        // Other items tinting...
         MenuItem bigPictureItem = menu.findItem(R.id.action_big_picture_mode);
         if (bigPictureItem != null && bigPictureItem.getIcon() != null) {
             bigPictureItem.getIcon().mutate();
@@ -359,10 +358,8 @@ public class ContainersFragment extends Fragment {
 
         favoriteItem = menu.findItem(R.id.action_favorite_star);
         if (favoriteItem != null) {
-            // Ensure it shows in the toolbar
             favoriteItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
 
-            // Create an ImageView as the action view
             AppCompatImageView iv = new AppCompatImageView(requireContext());
             int pad = dp(8);
             iv.setPadding(pad, pad, pad, pad);
@@ -375,10 +372,8 @@ public class ContainersFragment extends Fragment {
             favoriteItem.setActionView(iv);
             favoriteActionView = iv;
 
-            // Click => launch (or prompt to choose)
             iv.setOnClickListener(v -> handleFavoriteClick());
 
-            // Long‑press => clear (if set)
             iv.setOnLongClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
                 Shortcut fav = getFavoriteShortcut();
@@ -396,7 +391,6 @@ public class ContainersFragment extends Fragment {
             });
         }
 
-        // Finally, paint the current icon into the view
         applyFavoriteIcon();
     }
 
@@ -420,14 +414,6 @@ public class ContainersFragment extends Fragment {
             case R.id.action_big_picture_mode:
                 toggleBigPictureMode();
                 return true;
-
-//            case R.id.action_terminal:  // New case for TerminalActivity
-//                openTerminal();
-//                return true;
-
-//            case R.id.action_copy_dev_libs:
-//                copyDevLibs();
-//                return true;
 
             case R.id.action_favorite_star: {
                 Shortcut fav = getFavoriteShortcut();
@@ -466,30 +452,25 @@ public class ContainersFragment extends Fragment {
     }
 
     private void copyDevLibs() {
-        // Use requireActivity() or getActivity() to get the context
         android.content.res.AssetManager assetManager = requireActivity().getAssets();
         String sourceDir = "devLibs";
         String destDir = new File(ImageFs.find(requireContext()).getRootDir(), "opt/proton-9.0-arm64ec/lib/wine/aarch64-unix/").getPath();
 
         try {
-            // Create the destination directory if it doesn't exist
             java.io.File destDirFile = new java.io.File(destDir);
             if (!destDirFile.exists()) {
                 if (!destDirFile.mkdirs()) {
-                    // If directory creation fails, show an error and exit
                     android.widget.Toast.makeText(requireActivity(), "Failed to create destination directory.", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
             }
 
-            // List all files in the assets/devLibs folder
             String[] files = assetManager.list(sourceDir);
             if (files == null || files.length == 0) {
                 android.widget.Toast.makeText(requireActivity(), "No dev libs found in assets.", android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            // Loop through each file and copy it
             for (String filename : files) {
                 java.io.InputStream in = null;
                 java.io.OutputStream out = null;
@@ -498,23 +479,19 @@ public class ContainersFragment extends Fragment {
                     java.io.File outFile = new java.io.File(destDir, filename);
                     out = new java.io.FileOutputStream(outFile);
 
-                    // Copy the file in a buffered way
                     byte[] buffer = new byte[1024];
                     int read;
                     while ((read = in.read(buffer)) != -1) {
                         out.write(buffer, 0, read);
                     }
                 } catch (java.io.IOException e) {
-                    // Log the error for debugging
                     android.util.Log.e("CopyDevLibs", "Failed to copy asset file: " + filename, e);
                     throw new java.io.IOException("Failed to copy " + filename, e); // Rethrow to be caught by the outer catch block
                 } finally {
-                    // Ensure streams are closed
                     if (in != null) {
                         try {
                             in.close();
                         } catch (java.io.IOException e) {
-                            // ignore
                         }
                     }
                     if (out != null) {
@@ -522,17 +499,14 @@ public class ContainersFragment extends Fragment {
                             out.flush();
                             out.close();
                         } catch (java.io.IOException e) {
-                            // ignore
                         }
                     }
                 }
             }
 
-            // If the loop completes without throwing an exception, it was successful
             android.widget.Toast.makeText(requireActivity(), "Dev libs copied successfully!", android.widget.Toast.LENGTH_SHORT).show();
 
         } catch (java.io.IOException e) {
-            // If any file fails, show a general error message
             android.util.Log.e("CopyDevLibs", "An error occurred during asset copying.", e);
             android.widget.Toast.makeText(requireActivity(), "Error copying dev libs.", android.widget.Toast.LENGTH_SHORT).show();
         }
@@ -545,7 +519,6 @@ public class ContainersFragment extends Fragment {
     }
 
 
-    // Show dialog to inform user about the import process
     private void showImportInfoDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
         builder.setTitle("Import Container");
@@ -559,7 +532,6 @@ public class ContainersFragment extends Fragment {
         builder.show();
     }
 
-    // Show confirmation dialog before importing the selected container
     private void showImportConfirmationDialog(Uri uri, File importDir) {
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
         builder.setTitle("Confirm Import");
@@ -578,13 +550,11 @@ public class ContainersFragment extends Fragment {
             if (data != null) {
                 Uri uri = data.getData();
                 if (uri != null) {
-                    // Get the directory path directly from the Uri using FileUtils
                     File importDir = FileUtils.getFileFromUri(getContext(), uri);
                     if (importDir == null || !importDir.isDirectory()) {
                         AppUtils.showToast(getContext(), "Invalid container directory.");
                         return;
                     }
-                    // Show confirmation dialog before importing
                     showImportConfirmationDialog(uri, importDir);
                 }
             }
@@ -602,7 +572,6 @@ public class ContainersFragment extends Fragment {
     private void importContainer(Uri uri) {
         if (uri == null) return;
 
-        // Get the directory path directly from the Uri using FileUtils
         File importDir = FileUtils.getFileFromUri(getContext(), uri);
         if (importDir == null || !importDir.isDirectory()) {
             AppUtils.showToast(getContext(), "Invalid container directory.");
@@ -611,14 +580,10 @@ public class ContainersFragment extends Fragment {
 
         preloaderDialog.show(R.string.importing_container);
 
-        // Run the import operation on a background thread
         new Thread(() -> {
             try {
-                // Now use the import directory directly for importing the container
                 manager.importContainer(importDir, () -> {
-                    // This callback runs when the import operation completes
                     getActivity().runOnUiThread(() -> {
-                        // Load containers and close preloader dialog on the UI thread
                         loadContainersList();
                         AppUtils.showToast(getContext(), "Container imported successfully.");
                         preloaderDialog.close(); // Move this inside the callback
@@ -659,9 +624,7 @@ public class ContainersFragment extends Fragment {
     }
 
 
-
     private void toggleBigPictureMode() {
-        // Start BigPictureActivity without passing shortcut data explicitly
         Intent intent = new Intent(getContext(), BigPictureActivity.class);
         startActivity(intent);
         getActivity().overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
@@ -757,31 +720,25 @@ public class ContainersFragment extends Fragment {
             final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
             final String DONT_SHOW_KEY = "dont_show_controller_notice";
 
-            // 1. Check if the user has opted out of the warning
             if (prefs.getBoolean(DONT_SHOW_KEY, false)) {
                 proceedWithLaunch(container);
                 return;
             }
 
-            // 2. Check if any controllers are assigned
             ControllerManager controllerManager = ControllerManager.getInstance();
             boolean hasAssignedControllers = false;
             for (int i = 0; i < 4; i++) {
-                // We only need to check if a device is assigned to any slot
                 if (controllerManager.getAssignedDeviceForSlot(i) != null) {
                     hasAssignedControllers = true;
                     break;
                 }
             }
 
-            // 3. If controllers are already assigned, launch immediately
             if (hasAssignedControllers) {
                 proceedWithLaunch(container);
                 return;
             }
 
-            // 4. If no controllers are assigned and the notice is enabled, show the dialog
-            // Create a custom layout for the dialog programmatically
             LinearLayout layout = new LinearLayout(context);
             layout.setOrientation(LinearLayout.VERTICAL);
             int padding = (int) (20 * getResources().getDisplayMetrics().density); // 20dp padding
@@ -806,11 +763,9 @@ public class ContainersFragment extends Fragment {
                     .setTitle("Controller Notice")
                     .setView(layout)
                     .setPositiveButton("OK", (dialog, which) -> {
-                        // If the user checks the box, save the preference
                         if (checkbox.isChecked()) {
                             prefs.edit().putBoolean(DONT_SHOW_KEY, true).apply();
                         }
-                        // Proceed with the launch after the user clicks OK
                         proceedWithLaunch(container);
                     })
                     .setCancelable(false) // Prevent dismissing by tapping outside
@@ -829,19 +784,15 @@ public class ContainersFragment extends Fragment {
                 Log.i("ContainersFragment", "Deleted existing box64 to ensure a clean launch.");
             }
 
-            if (!XrActivity.isEnabled(getContext())) {
-                Intent intent = new Intent(context, XServerDisplayActivity.class);
-                intent.putExtra("container_id", container.id);
-                if (externalDisplay != null) {
-                    ExternalDisplayHelper.launchActivityOnDisplayWithFallback(context, intent, externalDisplay.getDisplayId(), () -> {
-                        showToast(getString(R.string.vm_external_failed, "Fallback to local display"));
-                        requireActivity().startActivity(intent);
-                    });
-                } else {
+            Intent intent = new Intent(context, XServerDisplayActivity.class);
+            intent.putExtra("container_id", container.id);
+            if (externalDisplay != null) {
+                ExternalDisplayHelper.launchActivityOnDisplayWithFallback(context, intent, externalDisplay.getDisplayId(), () -> {
+                    showToast(getString(R.string.vm_external_failed, "Fallback to local display"));
                     requireActivity().startActivity(intent);
-                }
+                });
             } else {
-                XrActivity.openIntent(getActivity(), container.id, null);
+                requireActivity().startActivity(intent);
             }
         }
 
@@ -910,7 +861,7 @@ public class ContainersFragment extends Fragment {
         }
 
         private void exportContainer(Container container) {
-            File backupDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Winlator/Backups/Containers");
+            File backupDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Virexon/Backups/Containers");
             preloaderDialog.show(R.string.exporting_container);
 
             manager.exportContainer(container, () -> {

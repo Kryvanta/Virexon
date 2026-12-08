@@ -10,7 +10,12 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -33,6 +38,11 @@ public final class VmPulseAudioBridge {
     };
 
     private static final int MAX_LOG_BYTES = 64 * 1024;
+    private static final int PCM_FRAME_BYTES = 4;
+
+    public interface PcmConsumer {
+        void onPcm(byte[] data, int length);
+    }
 
     private final Context context;
     private final File vmDir;
@@ -43,6 +53,10 @@ public final class VmPulseAudioBridge {
     private Thread logDrainThread;
     private volatile boolean muted = false;
     private volatile String lastError = "";
+    private volatile int monitorTcpPort = -1;
+    private volatile boolean tapRunning = false;
+    private volatile Socket tapSocket;
+    private Thread tapThread;
 
     public VmPulseAudioBridge(Context context, File vmDir) {
         this.context = context.getApplicationContext();
@@ -62,6 +76,10 @@ public final class VmPulseAudioBridge {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public int getMonitorTcpPort() {
+        return monitorTcpPort;
     }
 
     public boolean isMuted() {
@@ -107,11 +125,14 @@ public final class VmPulseAudioBridge {
                 tmpDir.mkdirs();
             }
 
+            monitorTcpPort = pickFreeLoopbackPort();
             File cfgFile = new File(vmDir, "vm-default.pa");
             String cfg = "load-module module-native-protocol-unix auth-anonymous=1 auth-cookie-enabled=0 socket=\""
                     + socketFile.getAbsolutePath() + "\"\n"
                     + "load-module module-aaudio-sink\n"
-                    + "set-default-sink AAudioSink\n";
+                    + "set-default-sink AAudioSink\n"
+                    + "load-module module-simple-protocol-tcp rate=44100 format=s16le channels=2 source=AAudioSink.monitor record=true playback=false port="
+                    + monitorTcpPort + " listen=127.0.0.1\n";
             try (FileOutputStream fos = new FileOutputStream(cfgFile, false)) {
                 fos.write(cfg.getBytes(StandardCharsets.UTF_8));
             }
@@ -162,6 +183,8 @@ public final class VmPulseAudioBridge {
     }
 
     public synchronized void stop() {
+        stopWebAudioTap();
+        monitorTcpPort = -1;
         Process p = process;
         process = null;
         if (p != null) {
@@ -182,6 +205,109 @@ public final class VmPulseAudioBridge {
         }
         if (socketFile.exists()) {
             socketFile.delete();
+        }
+    }
+
+    public synchronized void startWebAudioTap(final PcmConsumer consumer) {
+        if (!isRunning() || monitorTcpPort <= 0 || consumer == null) {
+            return;
+        }
+        if (tapRunning && tapThread != null && tapThread.isAlive()) {
+            return;
+        }
+        stopWebAudioTap();
+        tapRunning = true;
+        final int port = monitorTcpPort;
+        Thread t = new Thread(() -> runTapLoop(port, consumer), "VirexonWebAudioTap");
+        t.setDaemon(true);
+        t.start();
+        tapThread = t;
+    }
+
+    public synchronized void stopWebAudioTap() {
+        tapRunning = false;
+        Socket s = tapSocket;
+        tapSocket = null;
+        if (s != null) {
+            try {
+                s.close();
+            } catch (IOException ignored) {
+            }
+        }
+        Thread t = tapThread;
+        tapThread = null;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
+    private void runTapLoop(int port, PcmConsumer consumer) {
+        int consecutiveErrors = 0;
+        while (tapRunning && isRunning()) {
+            Socket socket = new Socket();
+            try {
+                socket.connect(new InetSocketAddress("127.0.0.1", port), 1500);
+                socket.setTcpNoDelay(true);
+                socket.setSoTimeout(2000);
+                synchronized (this) {
+                    if (!tapRunning || !isRunning()) {
+                        socket.close();
+                        return;
+                    }
+                    tapSocket = socket;
+                }
+                consecutiveErrors = 0;
+                byte[] buf = new byte[4096];
+                int carry = 0;
+                InputStream in = socket.getInputStream();
+                while (tapRunning && isRunning()) {
+                    int n;
+                    try {
+                        n = in.read(buf, carry, buf.length - carry);
+                    } catch (SocketTimeoutException timeout) {
+                        continue;
+                    }
+                    if (n <= 0) break;
+                    int total = carry + n;
+                    int aligned = total & ~(PCM_FRAME_BYTES - 1);
+                    if (aligned > 0) {
+                        consumer.onPcm(buf, aligned);
+                    }
+                    int rem = total - aligned;
+                    if (rem > 0) {
+                        System.arraycopy(buf, aligned, buf, 0, rem);
+                    }
+                    carry = rem;
+                }
+            } catch (Exception e) {
+                if (!tapRunning || !isRunning()) break;
+                consecutiveErrors++;
+                try {
+                    Thread.sleep(consecutiveErrors <= 5 ? 500L : 1500L);
+                } catch (InterruptedException ie) {
+                    break;
+                }
+            } finally {
+                try {
+                    socket.close();
+                } catch (IOException ignored) {
+                }
+                synchronized (this) {
+                    if (tapSocket == socket) {
+                        tapSocket = null;
+                    }
+                }
+            }
+        }
+    }
+
+    private static int pickFreeLoopbackPort() {
+        try (ServerSocket ss = new ServerSocket()) {
+            ss.setReuseAddress(true);
+            ss.bind(new InetSocketAddress("127.0.0.1", 0));
+            return ss.getLocalPort();
+        } catch (IOException e) {
+            return 4715;
         }
     }
 

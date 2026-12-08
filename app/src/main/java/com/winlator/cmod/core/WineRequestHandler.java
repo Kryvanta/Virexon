@@ -142,7 +142,6 @@ public class WineRequestHandler {
         inputStream.readFully(data);
         String execName = new String(data, StandardCharsets.UTF_16LE);
 
-        // List of common system processes to ignore for logging
         String[] ignoredProcesses = {
                 "start.exe", "services.exe", "winedevice.exe", "wineboot.exe", "explorer.exe",
                 "plugplay.exe", "svchost.exe", "rpcss.exe", "winhandler.exe", "wfm.exe",
@@ -163,7 +162,7 @@ public class WineRequestHandler {
     }
 
     private void createSettingsDump(String exec_name, int is_wow64, int is_arm64ec) throws IOException {
-        File dumpDirectory = new File(android.os.Environment.getExternalStorageDirectory(), "Download/Winlator/settings_dump");
+        File dumpDirectory = new File(android.os.Environment.getExternalStorageDirectory(), "Download/Virexon/settings_dump");
         if (!dumpDirectory.exists()) {
             dumpDirectory.mkdirs();
         }

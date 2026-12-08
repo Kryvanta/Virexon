@@ -29,22 +29,16 @@ public class ControllerManager {
     }
 
     private ControllerManager() {
-        // Private constructor to prevent direct instantiation.
     }
 
-    // --- Core Properties ---
     private Context context;
     private SharedPreferences preferences;
     private InputManager inputManager;
 
-    // This list will hold all physical game controllers detected by Android.
     private final List<InputDevice> detectedDevices = new ArrayList<>();
 
-    // This maps a player slot (0-3) to the unique identifier of the physical device.
-    // e.g., key=0, value="vendor_123_product_456"
     private final SparseArray<String> slotAssignments = new SparseArray<>();
 
-    // This tracks which of the 4 player slots are enabled by the user.
     private final boolean[] enabledSlots = new boolean[4];
 
     public static final String PREF_PLAYER_SLOT_PREFIX = "controller_slot_";
@@ -64,12 +58,9 @@ public class ControllerManager {
         this.preferences = PreferenceManager.getDefaultSharedPreferences(this.context);
         this.inputManager = (InputManager) this.context.getSystemService(Context.INPUT_SERVICE);
 
-        // On startup, we load saved settings and scan for connected devices.
         loadAssignments();
         scanForDevices();
     }
-
-
 
 
     /**
@@ -94,14 +85,12 @@ public class ControllerManager {
     private void loadAssignments() {
         slotAssignments.clear();
         for (int i = 0; i < 4; i++) {
-            // Load which device is assigned to this slot
             String prefKey = PREF_PLAYER_SLOT_PREFIX + i;
             String deviceIdentifier = preferences.getString(prefKey, null);
             if (deviceIdentifier != null) {
                 slotAssignments.put(i, deviceIdentifier);
             }
 
-            // Load whether this slot is enabled. Default P1=true, P2-4=false.
             String enabledKey = PREF_ENABLED_SLOTS_PREFIX + i;
             enabledSlots[i] = preferences.getBoolean(enabledKey, i == 0);
 
@@ -116,7 +105,6 @@ public class ControllerManager {
     public void saveAssignments() {
         SharedPreferences.Editor editor = preferences.edit();
         for (int i = 0; i < 4; i++) {
-            // Save the assigned device identifier
             String deviceIdentifier = slotAssignments.get(i);
             String prefKey = PREF_PLAYER_SLOT_PREFIX + i;
             if (deviceIdentifier != null) {
@@ -125,7 +113,6 @@ public class ControllerManager {
                 editor.remove(prefKey);
             }
 
-            // Save the enabled state
             String enabledKey = PREF_ENABLED_SLOTS_PREFIX + i;
             editor.putBoolean(enabledKey, enabledSlots[i]);
 
@@ -135,7 +122,6 @@ public class ControllerManager {
         editor.apply();
     }
 
-// --- Helper & Getter Methods ---
 
     /**
      * Checks if a device is a gamepad or joystick.
@@ -227,7 +213,6 @@ public class ControllerManager {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             return device.getDescriptor();
         }
-        // Fallback for older Android versions
         return "vendor_" + device.getVendorId() + "_product_" + device.getProductId();
     }
 
@@ -263,14 +248,12 @@ public class ControllerManager {
         String newDeviceIdentifier = getDeviceIdentifier(device);
         if (newDeviceIdentifier == null) return;
 
-        // First, remove the new device from any slot it might already be in.
         for (int i = 0; i < 4; i++) {
             if (newDeviceIdentifier.equals(slotAssignments.get(i))) {
                 slotAssignments.remove(i);
             }
         }
 
-        // Assign the new device to the target slot.
         slotAssignments.put(slotIndex, newDeviceIdentifier);
         saveAssignments(); // Persist the change immediately.
     }
@@ -305,7 +288,6 @@ public class ControllerManager {
         String deviceIdentifier = getDeviceIdentifier(device);
         if (deviceIdentifier == null) return -1;
 
-        // Correctly loop through the sparse array to find the key for our value.
         for (int i = 0; i < slotAssignments.size(); i++) {
             int key = slotAssignments.keyAt(i);
             String value = slotAssignments.valueAt(i);
@@ -327,7 +309,6 @@ public class ControllerManager {
         String assignedIdentifier = slotAssignments.get(slotIndex);
         if (assignedIdentifier == null) return null;
 
-        // Search our current list of connected devices for one that matches the saved identifier.
         for (InputDevice device : detectedDevices) {
             if (assignedIdentifier.equals(getDeviceIdentifier(device))) {
                 return device; // Found it.
@@ -353,7 +334,6 @@ public class ControllerManager {
         return enabledSlots[slotIndex];
     }
 
-    // ControllerManager.java
 
     private static String sanitizeName(String name) {
         if (name == null) return "";
@@ -398,7 +378,6 @@ public class ControllerManager {
         vibrationEnabled[slot] = enabled;
         saveAssignments();
     }
-
 
 
 }

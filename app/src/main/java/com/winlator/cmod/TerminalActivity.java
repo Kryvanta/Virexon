@@ -24,7 +24,6 @@ public class TerminalActivity extends AppCompatActivity {
     private XEnvironment xEnvironment;
     private ImageFs imageFs;
 
-    // Define a generic launcher interface
     private GuestProgramLauncherComponent launcher;
 
     @Override
@@ -36,7 +35,6 @@ public class TerminalActivity extends AppCompatActivity {
         commandInput = findViewById(R.id.commandInput);
         executeButton = findViewById(R.id.executeButton);
 
-        // Initialize ImageFs and XEnvironment
         imageFs = ImageFs.find(this);
         if (!imageFs.isValid()) {
             outputTextView.setText("Error: Invalid ImageFs.");
@@ -44,19 +42,14 @@ public class TerminalActivity extends AppCompatActivity {
         }
         xEnvironment = new XEnvironment(this, imageFs);
 
-        // Initialize ContentsManager
         ContentsManager contentsManager = new ContentsManager(this);
 
-        // Choose the appropriate launcher based on preference
         launcher = new BionicProgramLauncherComponent(contentsManager, null, null);
 
-        // Add the launcher to XEnvironment
         xEnvironment.addComponent(launcher);
 
-        // Set execute permissions for all binaries in the bin folder
         setExecutePermissionsForBinaries();
 
-        // Set up executeButton onClickListener
         executeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -80,18 +73,14 @@ public class TerminalActivity extends AppCompatActivity {
         }
     }
 
-    // Modify `executeCommand` to handle specific commands first
     private void executeCommand(String command) {
-        // Avoid interactive shells initially
         if (command.equals("bash") || command.equals("dash")) {
             outputTextView.append("\n$ " + command + "\nInteractive shells are unsupported.\n");
             return;
         }
 
-        // Add full path for the command to run within imageFs
         String fullCommand = command;
 
-        // Execute and capture the command output
         String output = launcher.execShellCommand(fullCommand);
         outputTextView.append("\n$ " + command + "\n" + output);
         commandInput.setText("");

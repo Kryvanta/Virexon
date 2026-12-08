@@ -2,6 +2,8 @@ package com.winlator.cmod;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -30,6 +32,7 @@ import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -68,7 +71,10 @@ import com.winlator.cmod.xenvironment.ImageFs;
 import com.winlator.cmod.xenvironment.ImageFsInstaller;
 
 import dev.kryvanta.virexon.ShaderCacheManager;
+import dev.kryvanta.virexon.VirexonDiagnostics;
 import dev.kryvanta.virexon.VirexonPerfProfile;
+import dev.kryvanta.virexon.update.VirexonCrashReporter;
+import dev.kryvanta.virexon.update.VirexonUpdateChecker;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -86,17 +92,14 @@ public class SettingsFragment extends Fragment {
     public static final String DEFAULT_WINE_DEBUG_CHANNELS = "warn,err,fixme";
     private Callback<Uri> installSoundFontCallback;
     private PreloaderDialog preloaderDialog;
-    public static final String DEFAULT_EXPORT_PATH = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) + "/Winlator/Frontend";
+    public static final String DEFAULT_EXPORT_PATH = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) + "/Virexon/Frontend";
     private SharedPreferences preferences;
 
-	// Disable or enable True Mouse Control
-//	private CheckBox cbCursorLock;
-//    // Disable or enable Xinput Processing
     private CheckBox cbXinputToggle;
-    // Disable or enable Touchscreen Input Mode
     private CheckBox cbXTouchscreenToggle;
 
     private CheckBox cbGyroEnabled;
+    private VirexonUpdateChecker.Listener updateSettingsListener;
 
     private boolean isRestoreAction = false;
 
@@ -123,15 +126,11 @@ public class SettingsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Apply dynamic styles to all labels
         applyDynamicStylesRecursively(view);
 
-//        Button btnConfigureGyro = view.findViewById(R.id.BTConfigureGyro);
-//        btnConfigureGyro.setOnClickListener(v -> showGyroConfigDialog());
 
         ((AppCompatActivity)getActivity()).getSupportActionBar().setTitle(R.string.settings);
     }
-
 
 
     @Nullable
@@ -141,122 +140,49 @@ public class SettingsFragment extends Fragment {
         final Context context = getContext();
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
-        // Check for Dark Mode preference
         isDarkMode = preferences.getBoolean("dark_mode", true);
-        // Apply dynamic styles
         applyDynamicStyles(view, isDarkMode);
 
-        // Initialize the Dark Mode checkbox
         cbDarkMode = view.findViewById(R.id.CBDarkMode);
         cbDarkMode.setChecked(preferences.getBoolean("dark_mode", true));
 
         cbDarkMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            // Save dark mode preference
             SharedPreferences.Editor editor = preferences.edit();
             editor.putBoolean("dark_mode", isChecked);
             editor.apply();
 
-            // Update the UI or activity theme if necessary
             updateTheme(isChecked);
         });
 
-        // Initialize Big Picture Mode Checkbox
         cbEnableBigPictureMode = view.findViewById(R.id.CBEnableBigPictureMode);
         cbEnableBigPictureMode.setChecked(preferences.getBoolean("enable_big_picture_mode", false));
 
         initCustomApiKeySettings(view);
 
-        // Initialize the cursor lock checkbox
-//        cbCursorLock = view.findViewById(R.id.CBCursorLock);
-//        cbCursorLock.setChecked(preferences.getBoolean("cursor_lock", false));
 
-        // Initialize the xinput toggle checkbox
         cbXinputToggle = view.findViewById(R.id.CBXinputToggle);
         cbXinputToggle.setChecked(preferences.getBoolean("xinput_toggle", false));
 
-        // Initialize the Touchscreen mode toggle
         cbXTouchscreenToggle = view.findViewById(R.id.CBXTouchscreenToggle);
         cbXTouchscreenToggle.setChecked(preferences.getBoolean("touchscreen_toggle", false));
 
 
-        // Initialize gyro enable checkbox
-//        cbGyroEnabled = view.findViewById(R.id.CBGyroEnabled);
-//        cbGyroEnabled.setChecked(preferences.getBoolean("gyro_enabled", false));
-
-        // CheckBox cbProcessGyroWithLeftTrigger = view.findViewById(R.id.CBProcessGyroWithLeftTrigger); // Old Method
-        // cbProcessGyroWithLeftTrigger.setChecked(preferences.getBoolean("process_gyro_with_left_trigger", false)); // Old Method
-
-//        Spinner sbGyroTriggerButton = view.findViewById(R.id.SBGyroTriggerButton);
-//        RadioGroup rgGyroMode = view.findViewById(R.id.RGyroMode);
-
-
-//        int selectedMode = preferences.getInt("gyro_mode", 0); // 0 for hold, 1 for toggle
-//
-//        TypedArray keycodeArray = getResources().obtainTypedArray(R.array.button_keycodes);
-//        int[] keycodes = new int[keycodeArray.length()];
-//
-//        // Log the keycodes for debugging purposes
-//        // Log.d("SettingsFragment", "Populating keycodes array:");
-//
-//        for (int i = 0; i < keycodeArray.length(); i++) {
-//            keycodes[i] = keycodeArray.getResourceId(i, -1); // Get the resource ID
-//            if (keycodes[i] != -1) {
-//                keycodes[i] = getResources().getInteger(keycodes[i]); // Fetch the actual integer value
-//                // Log.d("SettingsFragment", "Keycode[" + i + "] = " + keycodes[i]); // Log the populated keycode
-//            } else {
-//                // Log.e("SettingsFragment", "Invalid keycode resource at index " + i);
-//            }
-//        }
-//        keycodeArray.recycle(); // Always recycle TypedArray to free up resources
-//
-//        // Now get the currently selected button from SharedPreferences
-//        int selectedButton = preferences.getInt("gyro_trigger_button", KeyEvent.KEYCODE_BUTTON_L1);
-//        Log.d("SettingsFragment", "Selected button keycode: " + selectedButton);
-//
-//        // Find the index of the selectedButton in the keycodes array
-//        int selectedIndex = -1;
-//        for (int i = 0; i < keycodes.length; i++) {
-//            if (keycodes[i] == selectedButton) {
-//                selectedIndex = i;
-//                break;
-//            }
-//        }
-//
-//        // Ensure a valid index is found, otherwise, handle fallback
-//        if (selectedIndex != -1) {
-//            Log.d("SettingsFragment", "Selected button found at index: " + selectedIndex);
-//            sbGyroTriggerButton.setSelection(selectedIndex);
-//        } else {
-//            Log.e("SettingsFragment", "Selected button not found in keycodes array!");
-//            // If needed, handle the case where the button is not found (you can choose to throw an exception or show an error)
-//        }
-//
-//
-//        rgGyroMode.check(selectedMode == 0 ? R.id.RBHoldMode : R.id.RBToggleMode);
-
-        // Initialize the "Configure Analog Sticks" button
         Button btConfigureAnalogSticks = view.findViewById(R.id.BTConfigureAnalogSticks);
         btConfigureAnalogSticks.setOnClickListener(v -> showAnalogStickConfigDialog());
 
 
-        // Configure Frontend Export Path button
-
         Button btnChooseFrontendExportPath = view.findViewById(R.id.BTChooseFrontendExportPath);
         TextView tvFrontendExportPath = view.findViewById(R.id.TVFrontendExportPath);
 
-        // Get the saved export path from SharedPreferences or use the default
         String savedUriString = preferences.getString("frontend_export_uri", null);
         if (savedUriString == null) {
-            // No saved path, set default path
             tvFrontendExportPath.setText(DEFAULT_EXPORT_PATH);
         } else {
-            // Parse and display the saved URI path
             Uri savedUri = Uri.parse(savedUriString);
             String displayPath = FileUtils.getFilePathFromUri(getContext(), savedUri);
             tvFrontendExportPath.setText(displayPath != null ? displayPath : savedUriString);
         }
 
-        // Set the click listener for the "Choose Frontend Export Path" button
         btnChooseFrontendExportPath.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); // Launch File Picker for directory selection
             startActivityForResult(intent, REQUEST_CODE_FRONTEND_EXPORT_PATH);
@@ -300,7 +226,6 @@ public class SettingsFragment extends Fragment {
                 });
             };
 
-            // Open the file picker with the request code for SoundFont installation
             openFile(REQUEST_CODE_INSTALL_SOUNDFONT);
         });
 
@@ -319,12 +244,6 @@ public class SettingsFragment extends Fragment {
 
         final CheckBox cbUseDRI3 = view.findViewById(R.id.CBUseDRI3);
         cbUseDRI3.setChecked(preferences.getBoolean("use_dri3", true));
-
-        final CheckBox cbUseXR = view.findViewById(R.id.CBUseXR);
-        cbUseXR.setChecked(preferences.getBoolean("use_xr", true));
-        if (!XrActivity.isSupported()) {
-            cbUseXR.setVisibility(View.GONE);
-        }
 
         final CheckBox cbEnableWineDebug = view.findViewById(R.id.CBEnableWineDebug);
         cbEnableWineDebug.setChecked(preferences.getBoolean("enable_wine_debug", false));
@@ -351,16 +270,6 @@ public class SettingsFragment extends Fragment {
         });
         sbCursorSpeed.setProgress((int)(preferences.getFloat("cursor_speed", 1.0f) * 100));
 
-//        final RadioGroup rgTriggerType = view.findViewById(R.id.RGTriggerType);
-//        final View btHelpTriggerMode = view.findViewById(R.id.BTHelpTriggerMode);
-//        List<Integer> triggerRbIds = List.of(R.id.RBTriggerIsButton, R.id.RBTriggerIsAxis, R.id.RBTriggerIsMixed);
-//        int triggerType = preferences.getInt("trigger_type", ExternalController.TRIGGER_IS_AXIS);
-//
-//        if (triggerType >= 0 && triggerType < triggerRbIds.size()) {
-//            ((RadioButton) (rgTriggerType.findViewById(triggerRbIds.get(triggerType)))).setChecked(true);
-//        }
-//        btHelpTriggerMode.setOnClickListener(v -> AppUtils.showHelpBox(context, v, R.string.help_trigger_mode));
-
         final CheckBox cbEnableFileProvider = view.findViewById(R.id.CBEnableFileProvider);
         final View btHelpFileProvider = view.findViewById(R.id.BTHelpFileProvider);
 
@@ -381,13 +290,11 @@ public class SettingsFragment extends Fragment {
             ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> ImageFsInstaller.installFromAssets((MainActivity) getActivity()));
         });
 
-        // Add backup button
         Button btnBackupData = view.findViewById(R.id.BTBackupData);
         btnBackupData.setOnClickListener(v -> {
             showBackupConfirmationDialog();
         });
 
-        // Add restore button
         Button btnRestoreData = view.findViewById(R.id.BTRestoreData);
         btnRestoreData.setOnClickListener(v -> {
             selectBackupFileForRestore();
@@ -404,38 +311,23 @@ public class SettingsFragment extends Fragment {
             btPerfProfile.setOnClickListener(v -> showPerfProfilePicker(context, btPerfProfile));
         }
 
-//        int finalSelectedIndex = selectedIndex;
+        setupUpdatesSection(view, context);
+
         view.findViewById(R.id.BTConfirm).setOnClickListener((v) -> {
             SharedPreferences.Editor editor = preferences.edit();
 
             editor.putBoolean("dark_mode", cbDarkMode.isChecked());
             editor.putString("box64_preset", Box86_64PresetManager.getSpinnerSelectedId(sBox64Preset));
             editor.putBoolean("use_dri3", cbUseDRI3.isChecked());
-            editor.putBoolean("use_xr", cbUseXR.isChecked());
             editor.putFloat("cursor_speed", sbCursorSpeed.getProgress() / 100.0f);
             editor.putBoolean("enable_wine_debug", cbEnableWineDebug.isChecked());
             editor.putBoolean("enable_box86_64_logs", cbEnableBox86_64Logs.isChecked());
-//            editor.putInt("trigger_type", triggerRbIds.indexOf(rgTriggerType.getCheckedRadioButtonId()));
-//            editor.putBoolean("cursor_lock", cbCursorLock.isChecked()); // Save cursor lock state
             editor.putBoolean("xinput_toggle", cbXinputToggle.isChecked()); // Save xinput toggle state
             editor.putBoolean("touchscreen_toggle", cbXTouchscreenToggle.isChecked()); // Save touchscreen toggle state
             editor.putBoolean("enable_file_provider", cbEnableFileProvider.isChecked());
             editor.putBoolean("open_with_android_browser", cbOpenInBrowser.isChecked());
             editor.putBoolean("share_android_clipboard", cbShareClipboard.isChecked());
             editor.putBoolean("enable_peb_logs", CBEnablePebLogs.isChecked());
-
-
-            // Save gyro settings
-//            editor.putBoolean("gyro_enabled", cbGyroEnabled.isChecked());
-//            //editor.putBoolean("process_gyro_with_left_trigger", cbProcessGyroWithLeftTrigger.isChecked()); // Older method
-//
-//            int selectedKeycode = keycodes[sbGyroTriggerButton.getSelectedItemPosition()];
-
-            // Save the selected keycode to preferences
-//            editor.putInt("gyro_trigger_button", selectedKeycode);
-//
-//            editor.putInt("gyro_mode", rgGyroMode.getCheckedRadioButtonId() == R.id.RBHoldMode ? 0 : 1);
-
 
 
             if (!wineDebugChannels.isEmpty()) {
@@ -447,7 +339,6 @@ public class SettingsFragment extends Fragment {
 
             editor.putBoolean("legacy_mode_enabled", enableLegacyInputMode); // Save the 7.1.2 legacy mode state
 
-            // Save Big Picture Mode setting
             editor.putBoolean("enable_big_picture_mode", ((CheckBox) view.findViewById(R.id.CBEnableBigPictureMode)).isChecked());
             saveCustomApiKeySettings(editor);
 
@@ -457,7 +348,6 @@ public class SettingsFragment extends Fragment {
                 }
             }
         });
-
 
 
         return view;
@@ -548,7 +438,6 @@ public class SettingsFragment extends Fragment {
             getActivity().setTheme(R.style.AppTheme);
         }
 
-        // Recreate the activity to apply the new theme
         getActivity().recreate();
     }
 
@@ -579,20 +468,14 @@ public class SettingsFragment extends Fragment {
         TextView tvCustomApiKey = view.findViewById(R.id.TVCustomApiKey);
         applyFieldSetLabelStyle(tvCustomApiKey, isDarkMode);
 
-        // TextView shortcutSettingsLabel = view.findViewById(R.id.TVShortcutSettings);
-        // applyFieldSetLabelStyle(shortcutSettingsLabel, isDarkMode);
 
-        // Inputs tab labels
         TextView xServerLabel = view.findViewById(R.id.TVXServer);
         applyFieldSetLabelStyle(xServerLabel, isDarkMode);
 
-//        TextView gyroSettingsLabel = view.findViewById(R.id.TVGyroSettings);
-//        applyFieldSetLabelStyle(gyroSettingsLabel, isDarkMode);
 
         TextView gameControllerLabel = view.findViewById(R.id.TVGameControllerLabel);
         applyFieldSetLabelStyle(gameControllerLabel, isDarkMode);
 
-        // Advanced tab labels
         TextView logsLabel = view.findViewById(R.id.TVLogs);
         applyFieldSetLabelStyle(logsLabel, isDarkMode);
 
@@ -602,19 +485,109 @@ public class SettingsFragment extends Fragment {
         TextView ImageFsLabel = view.findViewById(R.id.TVImageFs);
         applyFieldSetLabelStyle(ImageFsLabel, isDarkMode);
 
+        TextView updatesLabel = view.findViewById(R.id.TVUpdatesLabel);
+        if (updatesLabel != null) {
+            applyFieldSetLabelStyle(updatesLabel, isDarkMode);
+        }
+
+    }
+
+    private void setupUpdatesSection(View view, Context context) {
+        final TextView tvVersion = view.findViewById(R.id.TVUpdateVersion);
+        final TextView tvStatus = view.findViewById(R.id.TVUpdateStatus);
+        final Button btInstall = view.findViewById(R.id.BTUpdateInstall);
+        final Button btCheck = view.findViewById(R.id.BTCheckUpdates);
+        final CheckBox cbAuto = view.findViewById(R.id.CBAutoCheckUpdates);
+        final Button btCopyDiag = view.findViewById(R.id.BTCopyDiagnostics);
+        final Button btReportBug = view.findViewById(R.id.BTReportBug);
+        final TextView tvOrgFooter = view.findViewById(R.id.TVOrgFooter);
+        if (tvVersion == null || btCheck == null || cbAuto == null) return;
+
+        if (btCopyDiag != null) {
+            btCopyDiag.setOnClickListener(v -> {
+                String report = VirexonDiagnostics.buildReport(context, null, null, null);
+                ClipboardManager cm = context.getSystemService(ClipboardManager.class);
+                if (cm != null && report != null && !report.isEmpty()) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Virexon diagnostics", report));
+                    Toast.makeText(context, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        if (btReportBug != null) {
+            btReportBug.setOnClickListener(v ->
+                    VirexonUpdateChecker.openUrl(context, VirexonCrashReporter.bugReportUrl()));
+        }
+
+        final VirexonUpdateChecker checker = VirexonUpdateChecker.getInstance();
+        checker.init(context);
+
+        Runnable syncUi = () -> {
+            if (!isAdded()) return;
+            tvVersion.setText("Virexon v" + checker.getCurrentVersion());
+            if (tvOrgFooter != null) {
+                tvOrgFooter.setText("Virexon " + checker.getCurrentVersion() + " - Kryvanta");
+            }
+            String status = checker.isChecking()
+                    ? getString(R.string.update_checking)
+                    : checker.getLastResult();
+            if (tvStatus != null) {
+                if (status != null && !status.isEmpty()) {
+                    tvStatus.setVisibility(View.VISIBLE);
+                    tvStatus.setText(status);
+                } else {
+                    tvStatus.setVisibility(View.GONE);
+                }
+            }
+            VirexonUpdateChecker.Release rel = checker.getAvailable();
+            if (btInstall != null) {
+                if (rel != null) {
+                    btInstall.setVisibility(View.VISIBLE);
+                    String stepText = checker.getStepText(context);
+                    btInstall.setText(stepText != null ? stepText : getString(R.string.update_install, rel.version));
+                    btInstall.setEnabled(!checker.isBusyInstalling());
+                } else {
+                    btInstall.setVisibility(View.GONE);
+                }
+            }
+            btCheck.setEnabled(!checker.isChecking());
+            cbAuto.setChecked(checker.isAutomatic());
+        };
+
+        if (btInstall != null) {
+            btInstall.setOnClickListener(v -> checker.download(context));
+        }
+        btCheck.setOnClickListener(v -> checker.check(context, true));
+        cbAuto.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (checker.isAutomatic() != isChecked) {
+                checker.setAutomatic(context, isChecked);
+            }
+        });
+
+        if (updateSettingsListener != null) {
+            checker.removeListener(updateSettingsListener);
+        }
+        updateSettingsListener = syncUi::run;
+        checker.addListener(updateSettingsListener);
+        syncUi.run();
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (updateSettingsListener != null) {
+            VirexonUpdateChecker.getInstance().removeListener(updateSettingsListener);
+            updateSettingsListener = null;
+        }
+        super.onDestroyView();
     }
 
     private void applyFieldSetLabelStyle(TextView textView, boolean isDarkMode) {
-//        Context context = textView.getContext();
 
         if (isDarkMode) {
-            // Apply dark mode-specific attributes
-            textView.setTextColor(Color.parseColor("#cccccc")); // Set text color to #cccccc
-            textView.setBackgroundResource(R.color.window_background_color_dark); // Set dark background color
+            textView.setTextColor(Color.parseColor("#cccccc"));
+            textView.setBackgroundResource(R.color.window_background_color_dark);
         } else {
-            // Apply light mode-specific attributes (original FieldSetLabel)
-            textView.setTextColor(Color.parseColor("#bdbdbd")); // Set text color to #bdbdbd
-            textView.setBackgroundResource(R.color.window_background_color); // Set light background color
+            textView.setTextColor(Color.parseColor("#bdbdbd"));
+            textView.setBackgroundResource(R.color.window_background_color);
         }
     }
 
@@ -622,21 +595,18 @@ public class SettingsFragment extends Fragment {
         cbEnableCustomApiKey = view.findViewById(R.id.CBEnableCustomApiKey);
         etCustomApiKey = view.findViewById(R.id.ETCustomApiKey);
 
-        // Load saved preferences
         boolean isCustomApiKeyEnabled = preferences.getBoolean("enable_custom_api_key", false);
         String customApiKey = preferences.getString("custom_api_key", "");
 
         cbEnableCustomApiKey.setChecked(isCustomApiKeyEnabled);
         etCustomApiKey.setText(customApiKey);
 
-        // Show/hide the EditText based on checkbox state
         etCustomApiKey.setVisibility(isCustomApiKeyEnabled ? View.VISIBLE : View.GONE);
 
         cbEnableCustomApiKey.setOnCheckedChangeListener((buttonView, isChecked) -> {
             etCustomApiKey.setVisibility(isChecked ? View.VISIBLE : View.GONE);
         });
 
-        // Help button listener to open API documentation
         view.findViewById(R.id.BTHelpApiKey).setOnClickListener(v -> {
             String url = "https://www.steamgriddb.com/profile/preferences/api";
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
@@ -645,7 +615,6 @@ public class SettingsFragment extends Fragment {
     }
 
     private void saveCustomApiKeySettings(SharedPreferences.Editor editor) {
-        // Save custom API key preferences
         boolean isCustomApiKeyEnabled = cbEnableCustomApiKey.isChecked();
         editor.putBoolean("enable_custom_api_key", isCustomApiKeyEnabled);
 
@@ -712,7 +681,6 @@ public class SettingsFragment extends Fragment {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
 
-        // Start activity for result based on the provided request code
         getActivity().startActivityFromFragment(this, intent, requestCode);
     }
 
@@ -775,7 +743,6 @@ public class SettingsFragment extends Fragment {
     }
 
 
-
     private void showBackupConfirmationDialog() {
         new AlertDialog.Builder(getContext())
                 .setTitle("Backup Data")
@@ -823,7 +790,6 @@ public class SettingsFragment extends Fragment {
     }
 
 
-
     private void selectBackupFileForRestore() {
         isRestoreAction = true; // Set the flag to indicate a restore operation
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -841,7 +807,6 @@ public class SettingsFragment extends Fragment {
 
             if (uri != null) {
                 switch (requestCode) {
-                    // Case for File Picker to restore data
                     case MainActivity.OPEN_FILE_REQUEST_CODE:
                         if (isRestoreAction) {
                             restoreAppData(uri);
@@ -849,16 +814,12 @@ public class SettingsFragment extends Fragment {
                         }
                         break;
 
-                    // Case for FilePicker to select frontend export path
                     case REQUEST_CODE_FRONTEND_EXPORT_PATH:
-                        // Save the selected URI as a string in SharedPreferences
                         SharedPreferences.Editor editor = preferences.edit();
                         editor.putString("frontend_export_uri", uri.toString());
                         editor.apply();
 
-                        // Take persistable URI permission
                         try {
-                            // Take persistable URI permission with explicit flags
                             requireContext().getContentResolver().takePersistableUriPermission(
                                     uri,
                                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -867,15 +828,12 @@ public class SettingsFragment extends Fragment {
                             AppUtils.showToast(getContext(), "Unable to take persistable permissions: " + e.getMessage());
                         }
 
-                        // Convert the URI to an absolute path and display it
                         String fullPath = FileUtils.getFilePathFromUri(getContext(), uri);
 
-                        // Update the TextView with the absolute path or URI string if conversion fails
                         TextView tvFrontendExportPath = getView().findViewById(R.id.TVFrontendExportPath);
                         tvFrontendExportPath.setText(fullPath != null ? fullPath : uri.toString());
                         break;
 
-                    // Case for installing a SoundFont
                     case REQUEST_CODE_INSTALL_SOUNDFONT:
                         if (installSoundFontCallback != null) {
                             try {
@@ -888,7 +846,6 @@ public class SettingsFragment extends Fragment {
                         }
                         break;
 
-                    // Add future cases here for other request codes...
                     default:
                         break;
                 }
@@ -922,207 +879,7 @@ public class SettingsFragment extends Fragment {
     }
 
 
-//    private void showGyroConfigDialog() {
-//        View dialogView = LayoutInflater.from(getContext()).inflate(R.layout.gyro_config_dialog, null);
-//        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-//        builder.setView(dialogView);
-//        builder.setTitle("Gyroscope Configuration");
-//
-//        // Initialize InputControlsView and configure it for displaying the stick
-//        InputControlsView inputControlsView = new InputControlsView(getContext(), true);
-//        inputControlsView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-//        inputControlsView.setEditMode(false);  // Disable edit mode
-//
-//        // Initialize the stick element and set its type to STICK
-//        inputControlsView.initializeStickElement(600, 250, 2.0f);
-//        inputControlsView.getStickElement().setType(ControlElement.Type.STICK); // Set the type to STICK
-//
-//
-//        // Add the InputControlsView to the placeholder in your dialog layout
-//        FrameLayout placeholder = dialogView.findViewById(R.id.stick_placeholder);
-//        placeholder.addView(inputControlsView);
-//
-//        // Redraw the stick in InputControlsView
-//        inputControlsView.invalidate();
-//
-//        // Initialize the "Reset Center" button
-//        Button btnResetCenter = dialogView.findViewById(R.id.btnResetCenter);
-//        btnResetCenter.setOnClickListener(v -> {
-//            // Reset the stick element's position to the center
-//            inputControlsView.resetStickPosition();
-//            inputControlsView.invalidate();  // Redraw the stick
-//        });
-//
-//        // Initialize the UI elements in the dialog
-//        SeekBar sbGyroXSensitivity = dialogView.findViewById(R.id.SBGyroXSensitivity);
-//        SeekBar sbGyroYSensitivity = dialogView.findViewById(R.id.SBGyroYSensitivity);
-//        SeekBar sbGyroSmoothing = dialogView.findViewById(R.id.SBGyroSmoothing);
-//        SeekBar sbGyroDeadzone = dialogView.findViewById(R.id.SBGyroDeadzone);
-//        CheckBox cbInvertGyroX = dialogView.findViewById(R.id.CBInvertGyroX);
-//        CheckBox cbInvertGyroY = dialogView.findViewById(R.id.CBInvertGyroY);
-//        TextView tvGyroXSensitivity = dialogView.findViewById(R.id.TVGyroXSensitivity);
-//        TextView tvGyroYSensitivity = dialogView.findViewById(R.id.TVGyroYSensitivity);
-//        TextView tvGyroSmoothing = dialogView.findViewById(R.id.TVGyroSmoothing);
-//        TextView tvGyroDeadzone = dialogView.findViewById(R.id.TVGyroDeadzone);
-//
-//
-//        // Load current preferences
-//        sbGyroXSensitivity.setProgress((int) (preferences.getFloat("gyro_x_sensitivity", 1.0f) * 100));
-//        sbGyroYSensitivity.setProgress((int) (preferences.getFloat("gyro_y_sensitivity", 1.0f) * 100));
-//        sbGyroSmoothing.setProgress((int) (preferences.getFloat("gyro_smoothing", 0.9f) * 100));
-//        sbGyroDeadzone.setProgress((int) (preferences.getFloat("gyro_deadzone", 0.05f) * 100));
-//        cbInvertGyroX.setChecked(preferences.getBoolean("invert_gyro_x", false));
-//        cbInvertGyroY.setChecked(preferences.getBoolean("invert_gyro_y", false));
-//
-//        // Update text views for SeekBars
-//        tvGyroXSensitivity.setText("X Sensitivity: " + sbGyroXSensitivity.getProgress() + "%");
-//        tvGyroYSensitivity.setText("Y Sensitivity: " + sbGyroYSensitivity.getProgress() + "%");
-//        tvGyroSmoothing.setText("Smoothing: " + sbGyroSmoothing.getProgress() + "%");
-//        tvGyroDeadzone.setText("Deadzone: " + sbGyroDeadzone.getProgress() + "%");
-//
-//        // Listeners for SeekBars
-//        sbGyroXSensitivity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-//            @Override
-//            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-//                tvGyroXSensitivity.setText("X Sensitivity: " + progress + "%");
-//            }
-//
-//            @Override
-//            public void onStartTrackingTouch(SeekBar seekBar) {}
-//
-//            @Override
-//            public void onStopTrackingTouch(SeekBar seekBar) {}
-//        });
-//
-//        sbGyroYSensitivity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-//            @Override
-//            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-//                tvGyroYSensitivity.setText("Y Sensitivity: " + progress + "%");
-//            }
-//
-//            @Override
-//            public void onStartTrackingTouch(SeekBar seekBar) {}
-//
-//            @Override
-//            public void onStopTrackingTouch(SeekBar seekBar) {}
-//        });
-//
-//        sbGyroSmoothing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-//            @Override
-//            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-//                tvGyroSmoothing.setText("Smoothing: " + progress + "%");
-//            }
-//
-//            @Override
-//            public void onStartTrackingTouch(SeekBar seekBar) {}
-//
-//            @Override
-//            public void onStopTrackingTouch(SeekBar seekBar) {}
-//        });
-//
-//        sbGyroDeadzone.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-//            @Override
-//            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-//                tvGyroDeadzone.setText("Deadzone: " + progress + "%");
-//            }
-//
-//            @Override
-//            public void onStartTrackingTouch(SeekBar seekBar) {}
-//
-//            @Override
-//            public void onStopTrackingTouch(SeekBar seekBar) {}
-//        });
-//
-//        // SensorManager to handle gyroscope input and affect only the thumbstick position within a fixed radius
-//        SensorManager sensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
-//        Sensor gyroscopeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
-//
-//        // Define variables for smoothing and deadzone
-//        final float[] smoothGyroX = {0};
-//        final float[] smoothGyroY = {0};
-//        float smoothingFactor = preferences.getFloat("gyro_smoothing", 0.9f);  // User-defined smoothing factor
-//        float gyroDeadzone = preferences.getFloat("gyro_deadzone", 0.05f);      // User-defined deadzone
-//        boolean invertGyroX = preferences.getBoolean("invert_gyro_x", false);   // User-defined inversion for X axis
-//        boolean invertGyroY = preferences.getBoolean("invert_gyro_y", false);   // User-defined inversion for Y axis
-//        float gyroSensitivityX = preferences.getFloat("gyro_x_sensitivity", 1.0f); // User-defined sensitivity for X axis
-//        float gyroSensitivityY = preferences.getFloat("gyro_y_sensitivity", 1.0f); // User-defined sensitivity for Y axis
-//
-//        SensorEventListener gyroListener = new SensorEventListener() {
-//            @Override
-//            public void onSensorChanged(SensorEvent event) {
-//                float rawGyroX = event.values[0];  // Gyroscope X axis value
-//                float rawGyroY = event.values[1];  // Gyroscope Y axis value
-//
-//                // Apply deadzone
-//                if (Math.abs(rawGyroX) < gyroDeadzone) rawGyroX = 0;
-//                if (Math.abs(rawGyroY) < gyroDeadzone) rawGyroY = 0;
-//
-//                // Apply inversion
-//                if (invertGyroX) rawGyroX = -rawGyroX;
-//                if (invertGyroY) rawGyroY = -rawGyroY;
-//
-//                // Apply sensitivity
-//                rawGyroX *= gyroSensitivityX;
-//                rawGyroY *= gyroSensitivityY;
-//
-//                // Apply smoothing (exponential smoothing)
-//                smoothGyroX[0] = smoothGyroX[0] * smoothingFactor + rawGyroX * (1 - smoothingFactor);
-//                smoothGyroY[0] = smoothGyroY[0] * smoothingFactor + rawGyroY * (1 - smoothingFactor);
-//
-//                // Define the outer stick's center as a fixed point (outer circle center)
-//                int stickCenterX = inputControlsView.getStickElement().getX(); // Base stick X (center of outer circle)
-//                int stickCenterY = inputControlsView.getStickElement().getY(); // Base stick Y (center of outer circle)
-//                int stickRadius = 100;  // Example radius (adjust as needed)
-//
-//                // Calculate the new thumbstick (inner circle) position based on the smoothed gyro data
-//                float newX = inputControlsView.getStickElement().getCurrentPosition().x + smoothGyroX[0];
-//                float newY = inputControlsView.getStickElement().getCurrentPosition().y + smoothGyroY[0];
-//
-//                // Calculate the distance between the new thumbstick position and the outer circle center
-//                float deltaX = newX - stickCenterX;
-//                float deltaY = newY - stickCenterY;
-//                float distance = (float) Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-//
-//                // Constrain the inner circle within the outer circle's radius
-//                if (distance > stickRadius) {
-//                    float scaleFactor = stickRadius / distance;
-//                    newX = stickCenterX + deltaX * scaleFactor;
-//                    newY = stickCenterY + deltaY * scaleFactor;
-//                }
-//
-//                // Update the thumbstick (inner circle) position, but keep the outer circle fixed
-//                inputControlsView.updateStickPosition(newX, newY);
-//
-//                // Redraw InputControlsView to reflect the new thumbstick position
-//                inputControlsView.invalidate();
-//            }
-//
-//            @Override
-//            public void onAccuracyChanged(Sensor sensor, int accuracy) {}
-//        };
-//
-//        sensorManager.registerListener(gyroListener, gyroscopeSensor, SensorManager.SENSOR_DELAY_GAME);
-//
-//        // Set up the dialog buttons
-//        builder.setPositiveButton("OK", (dialog, which) -> {
-//            SharedPreferences.Editor editor = preferences.edit();
-//            editor.putFloat("gyro_x_sensitivity", sbGyroXSensitivity.getProgress() / 100.0f);
-//            editor.putFloat("gyro_y_sensitivity", sbGyroYSensitivity.getProgress() / 100.0f);
-//            editor.putFloat("gyro_smoothing", sbGyroSmoothing.getProgress() / 100.0f);
-//            editor.putFloat("gyro_deadzone", sbGyroDeadzone.getProgress() / 100.0f);
-//            editor.putBoolean("invert_gyro_x", cbInvertGyroX.isChecked());
-//            editor.putBoolean("invert_gyro_y", cbInvertGyroY.isChecked());
-//            editor.apply();
-//        });
-//
-//        builder.setNegativeButton("Cancel", null);
-//
-//        // Show the dialog
-//        builder.create().show();
-//    }
-
     private void showAnalogStickConfigDialog() {
-        // Inflate the dialog layout
         LayoutInflater inflater = LayoutInflater.from(getContext());
         View dialogView = inflater.inflate(R.layout.analog_stick_config_dialog, null);
 
@@ -1131,7 +888,6 @@ public class SettingsFragment extends Fragment {
         builder.setTitle("Configure Analog Sticks");
         builder.setCancelable(false);
 
-        // Initialize UI elements
         SeekBar sbLeftDeadzone = dialogView.findViewById(R.id.SBLeftDeadzone);
         TextView tvLeftDeadzone = dialogView.findViewById(R.id.TVLeftDeadzone);
 
@@ -1149,10 +905,8 @@ public class SettingsFragment extends Fragment {
         CheckBox cbInvertRightX = dialogView.findViewById(R.id.CBInvertRightStickX);
         CheckBox cbInvertRightY = dialogView.findViewById(R.id.CBInvertRightStickY);
 
-        // New checkbox for square deadzone
         CheckBox cbLeftStickSquareDeadzone = dialogView.findViewById(R.id.CBLeftStickSquareDeadzone);
 
-        // Load current preferences
         float currentDeadzoneLeft = preferences.getFloat(PreferenceKeys.DEADZONE_LEFT, 0.1f) * 100; // Convert to percentage
         float currentDeadzoneRight = preferences.getFloat(PreferenceKeys.DEADZONE_RIGHT, 0.1f) * 100;
         float currentSensitivityLeft = preferences.getFloat(PreferenceKeys.SENSITIVITY_LEFT, 1.0f) * 100; // Convert to percentage
@@ -1164,7 +918,6 @@ public class SettingsFragment extends Fragment {
         boolean invertRightX = preferences.getBoolean(PreferenceKeys.INVERT_RIGHT_X, false);
         boolean invertRightY = preferences.getBoolean(PreferenceKeys.INVERT_RIGHT_Y, false);
 
-        // Set initial values
         sbLeftDeadzone.setProgress((int) currentDeadzoneLeft);
         tvLeftDeadzone.setText("Deadzone: " + sbLeftDeadzone.getProgress() + "%");
 
@@ -1184,7 +937,6 @@ public class SettingsFragment extends Fragment {
 
         cbLeftStickSquareDeadzone.setChecked(squareDeadzoneLeft);
 
-        // Set listeners to update TextViews as SeekBars change
         sbLeftDeadzone.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1237,9 +989,7 @@ public class SettingsFragment extends Fragment {
             public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
-        // Set up the dialog buttons
         builder.setPositiveButton("Save", (dialog, which) -> {
-            // Retrieve and save the updated settings
             float newDeadzoneLeft = sbLeftDeadzone.getProgress() / 100.0f;
             float newDeadzoneRight = sbRightDeadzone.getProgress() / 100.0f;
             float newSensitivityLeft = sbLeftSensitivity.getProgress() / 100.0f;
@@ -1250,7 +1000,6 @@ public class SettingsFragment extends Fragment {
             boolean newInvertRightX = cbInvertRightX.isChecked();
             boolean newInvertRightY = cbInvertRightY.isChecked();
 
-            // Save to SharedPreferences
             SharedPreferences.Editor editor = preferences.edit();
             editor.putFloat(PreferenceKeys.DEADZONE_LEFT, newDeadzoneLeft);
             editor.putFloat(PreferenceKeys.DEADZONE_RIGHT, newDeadzoneRight);
@@ -1263,17 +1012,11 @@ public class SettingsFragment extends Fragment {
             editor.putBoolean(PreferenceKeys.SQUARE_DEADZONE_LEFT, cbLeftStickSquareDeadzone.isChecked());
             editor.apply();
 
-            // Optionally, notify ExternalController instances to reload preferences
-            // If you have a central manager or singleton, you can call a method here
-            // For example:
-            // ExternalControllerManager.getInstance().reloadPreferences();
 
-            // We'll assume ExternalController instances listen to preference changes
         });
 
         builder.setNegativeButton("Cancel", null);
 
-        // Create and show the dialog
         AlertDialog dialog = builder.create();
         dialog.show();
     }

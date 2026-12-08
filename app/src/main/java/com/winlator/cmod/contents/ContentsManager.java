@@ -7,7 +7,6 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.winlator.cmod.core.EvshimPatcher;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.TarCompressorUtils;
 
@@ -82,7 +81,6 @@ public class ContentsManager {
         this.preferences = context.getSharedPreferences("contents_manager_prefs", Context.MODE_PRIVATE);
     }
 
-    // Method to mark the graphics driver as installed
     public void setGraphicsDriverInstalled(String driverVersion, boolean installed) {
         preferences.edit().putBoolean("graphics_driver_installed_" + driverVersion, installed).apply();
     }
@@ -119,7 +117,6 @@ public class ContentsManager {
     public void syncContents() {
         profilesMap = new HashMap<>();
 
-        // Ensure all content types are initialized in the profilesMap
         for (ContentProfile.ContentType type : ContentProfile.ContentType.values()) {
             profilesMap.put(type, new LinkedList<>());
         }
@@ -128,7 +125,6 @@ public class ContentsManager {
             List<ContentProfile> profiles = profilesMap.get(type);
 
 
-            // Load local profiles
             File typeFile = getContentTypeDir(context, type);
             File[] fileList = typeFile.listFiles();
             if (fileList != null) {
@@ -146,7 +142,6 @@ public class ContentsManager {
                 }
             }
 
-            // Add remote profiles for this type
             if (remoteProfiles != null) {
                 for (ContentProfile remote : remoteProfiles) {
                     if (remote.type == type) {
@@ -430,16 +425,6 @@ public class ContentsManager {
             }
         }
         else {
-            // If we end up needing to inject winebus.so into user-installed contents
-//            File installDir = getInstallDir(context, profile);
-//            boolean arm64ec = profile.verName.contains("arm64ec");
-//            File wineRoot = new File(installDir,        // root of the .wcp
-//                    profile.type == ContentProfile.ContentType.CONTENT_TYPE_PROTON
-//                            ? profile.protonLibPath     // “proton-…”
-//                            : profile.wineLibPath       // “wine-…”
-//            ).getParentFile().getParentFile().getParentFile(); // climb back to top
-//
-//            EvshimPatcher.patchWineTree(context, wineRoot, arm64ec);
         }
         return true;
     }

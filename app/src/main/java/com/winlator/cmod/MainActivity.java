@@ -19,6 +19,7 @@ import android.text.method.LinkMovementMethod;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -48,6 +49,8 @@ import com.winlator.cmod.saves.SaveManager;
 import com.winlator.cmod.xenvironment.ImageFsInstaller;
 
 import dev.kryvanta.virexon.privilege.VirexonPrivilegeManager;
+import dev.kryvanta.virexon.update.VirexonCrashReporter;
+import dev.kryvanta.virexon.update.VirexonUpdateChecker;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -84,6 +87,11 @@ public class MainActivity extends AppCompatActivity {
     private TextView navLabelContainers;
     private TextView navLabelShortcuts;
     private TextView navLabelTools;
+    private View updateBanner;
+    private TextView tvUpdateBannerTitle;
+    private TextView tvUpdateBannerDetail;
+    private Button btUpdateBannerInstall;
+    private final VirexonUpdateChecker.Listener updateBannerListener = this::refreshUpdateBanner;
     private int activePrimaryTabId = R.id.main_menu_windows_vm;
     public final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
     private boolean editInputControls = false;
@@ -91,7 +99,6 @@ public class MainActivity extends AppCompatActivity {
     private Callback<Uri> openFileCallback;
     private SharedPreferences sharedPreferences;
 
-    // Add SaveSettingsDialog and SaveEditDialog instances
     private SaveSettingsDialog saveSettingsDialog;
     private SaveEditDialog saveEditDialog;
     private SaveManager saveManager;
@@ -108,28 +115,24 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Initialize the controller management system
         ControllerManager.getInstance().init(getApplicationContext());
         VirexonPrivilegeManager.init(getApplicationContext());
+        VirexonCrashReporter.install(getApplicationContext());
+        VirexonUpdateChecker.getInstance().init(getApplicationContext());
 
 
-        // Get shared preferences
         SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
 
-        // Check if Big Picture Mode is enabled
         boolean isBigPictureModeEnabled = sharedPreferences.getBoolean("enable_big_picture_mode", false);
 
         if (isBigPictureModeEnabled) {
-            // If enabled, launch the BigPictureActivity and finish MainActivity
             Intent intent = new Intent(MainActivity.this, BigPictureActivity.class);
             startActivity(intent);
         }
 
-        // Load the user's preferred theme (Pure-Dark Monolith default)
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
         isDarkMode = sharedPreferences.getBoolean("dark_mode", true);
 
-        // Apply the theme based on the preference
         if (isDarkMode) {
             setTheme(R.style.AppTheme_Dark);
             getWindow().setStatusBarColor(Color.BLACK);
@@ -161,10 +164,29 @@ public class MainActivity extends AppCompatActivity {
         navTabShortcuts.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_shortcuts));
         navTabTools.setOnClickListener(v -> selectPrimaryTab(TAB_TOOLS_ID));
 
+        updateBanner = findViewById(R.id.LLUpdateBanner);
+        tvUpdateBannerTitle = findViewById(R.id.TVUpdateBannerTitle);
+        tvUpdateBannerDetail = findViewById(R.id.TVUpdateBannerDetail);
+        btUpdateBannerInstall = findViewById(R.id.BTUpdateBannerInstall);
+        View btUpdateBannerDismiss = findViewById(R.id.BTUpdateBannerDismiss);
+        if (btUpdateBannerInstall != null) {
+            btUpdateBannerInstall.setOnClickListener(v -> VirexonUpdateChecker.getInstance().download(this));
+        }
+        if (btUpdateBannerDismiss != null) {
+            btUpdateBannerDismiss.setOnClickListener(v -> {
+                VirexonUpdateChecker.Release r = VirexonUpdateChecker.getInstance().getAvailable();
+                if (r != null) {
+                    VirexonUpdateChecker.getInstance().dismiss(this, r.version);
+                }
+            });
+        }
+        VirexonUpdateChecker.getInstance().addListener(updateBannerListener);
+        refreshUpdateBanner();
+        getWindow().getDecorView().post(() -> VirexonCrashReporter.offerCrashReport(this));
+
         setSupportActionBar(findViewById(R.id.Toolbar));
         getSupportFragmentManager().addOnBackStackChangedListener(this::syncHeaderAndNavChrome);
 
-        // Initialize SaveManager and ContainerManager
         saveManager = new SaveManager(this);
         containerManager = new ContainerManager(this);
 
@@ -179,7 +201,6 @@ public class MainActivity extends AppCompatActivity {
             int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_windows_vm;
             selectPrimaryTab(menuItemId);
 
-            // onCreate(), replace the two blocks with this single block
             boolean waitingForPerms = requestAppPermissions();
             if (!waitingForPerms) {
                 ImageFsInstaller.installIfNeeded(this, () ->
@@ -196,23 +217,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Install *.wcp bundles from assets/contents/ that are not already
-     * unpacked in /files/contents/<Type>/<verDir>/.
-     *
-     * Handles case differences and the fact that install dirs end with
-     * “-<verCode>” while the .wcp filename may omit that suffix.
-     */
-    /**
-     * Scan assets/contents/ for *.wcp bundles and install the ones that do
-     * not already exist in /files/contents/<Type>/<verDir>/.
-     *
-     * Handles the following real-world quirks:
-     *   • Folder name may be "type-verDir-<code>" (duplicated type prefix)
-     *   • .wcp may have a leading 'v' in the version that the folder omits
-     *   • '-' and '_' are treated as equivalent separators
-     *   • Case insensitive everywhere
-     *
-     * The PreloaderDialog appears only when an install actually starts.
+     * Scans assets/contents/ for *.wcp bundles and installs any missing entries into /files/contents/<Type>/<verDir>/.
      */
     private void checkForAndInstallAssetContents(@Nullable Runnable onCompletion) {
 
@@ -221,13 +226,7 @@ public class MainActivity extends AppCompatActivity {
             boolean spinnerShown = false;
 
             try {
-                /* ----------------------------------------------------------
-                 * 1.  Build a map<type, set<normalisedVersionDir>>
-                 *     where normalisedVersionDir strips:
-                 *       - leading duplicate "type-" prefix
-                 *       - converts to lower-case
-                 *       - replaces '_' with '-'
-                 * ---------------------------------------------------------- */
+                // Build a map<type, set<normalizedVersionDir>> to skip already-installed packages.
                 Map<String, Set<String>> installed = new HashMap<>();
                 File root = ContentsManager.getContentDir(this);
 
@@ -259,9 +258,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
 
-                /* ----------------------------------------------------------
-                 * 2.  Decide which asset bundles still need installing
-                 * ---------------------------------------------------------- */
+                // Decide which asset bundles still need installing.
                 String[] assetNames = getAssets().list("contents");
                 if (assetNames == null) assetNames = new String[0];
 
@@ -281,7 +278,7 @@ public class MainActivity extends AppCompatActivity {
 
                     // normalise version string:
                     //  - lower-case
-                    //  - '_' → '-'
+                    //  - '_' -> '-'
                     //  - optional leading 'v' removed for matching
                     String verNorm = verRaw.toLowerCase().replace('_', '-');
                     String verNoV  = verNorm.startsWith("v") ? verNorm.substring(1) : verNorm;
@@ -309,9 +306,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                /* ----------------------------------------------------------
-                 * 3.  Install missing bundles
-                 * ---------------------------------------------------------- */
+                // Install missing bundles.
                 ContentsManager cm = new ContentsManager(this);
                 File tmpDir = new File(getCacheDir(), "wcp_asset_tmp");
                 if (!tmpDir.exists()) tmpDir.mkdirs();
@@ -325,7 +320,6 @@ public class MainActivity extends AppCompatActivity {
 
                     File tmp = new File(tmpDir, asset);
 
-                    // 3a copy asset → tmp
                     try (InputStream in  = getAssets().open("contents/" + asset);
                          OutputStream out = new FileOutputStream(tmp)) {
                         byte[] buf = new byte[8192];
@@ -333,7 +327,6 @@ public class MainActivity extends AppCompatActivity {
                         while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
                     }
 
-                    // 3b two-stage install
                     ContentsManager.OnInstallFinishedCallback cb =
                             new ContentsManager.OnInstallFinishedCallback() {
                                 private boolean first = true;
@@ -417,11 +410,9 @@ public class MainActivity extends AppCompatActivity {
                 .commit();
     }
 
-    // Method to show SaveEditDialog
     public void showSaveEditDialog(Save saveToEdit) {
         saveEditDialog = new SaveEditDialog(this, saveManager, containerManager, saveToEdit);
 
-        // Check for dark mode and set the background accordingly
         if (isDarkMode) {
             saveEditDialog.getWindow().setBackgroundDrawableResource(R.drawable.content_dialog_background_dark);
         } else {
@@ -485,14 +476,11 @@ public class MainActivity extends AppCompatActivity {
             }
             return true;
         } else if (menuItem.getItemId() == R.id.saves_menu_add) {
-            // Check if we are editing a save
             Intent intent = getIntent();
             int editSaveId = intent.getIntExtra("edit_save_id", -1);
             Save saveToEdit = editSaveId >= 0 ? saveManager.getSaveById(editSaveId) : null;
 
-            // Create and show SaveEditDialog or SaveSettingsDialog as appropriate
             if (saveToEdit != null) {
-                // Ensure previous dialog is dismissed before showing a new one
                 if (saveEditDialog != null && saveEditDialog.isShowing()) {
                     saveEditDialog.dismiss();
                 }
@@ -500,7 +488,6 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 saveSettingsDialog = new SaveSettingsDialog(this, saveManager, containerManager);
 
-                // Check for dark mode and set the background accordingly
                 if (isDarkMode) {
                     saveSettingsDialog.getWindow().setBackgroundDrawableResource(R.drawable.content_dialog_background_dark);
                 } else {
@@ -652,26 +639,18 @@ public class MainActivity extends AppCompatActivity {
             ((TextView) dialog.findViewById(R.id.TVAppVersion)).setText(getString(R.string.version) + " " + pInfo.versionName);
 
             String creditsAndThirdPartyAppsHTML = String.join("<br />",
-                    "Virexon is based on Winlator Cmod (<a href=\"https://github.com/coffincolors/winlator\">coffincolors/winlator</a>) and Winlator (<a href=\"https://github.com/brunodev85/winlator\">brunodev85</a>).",
-                    "---",
-                    "Wine / Proton (<a href=\"https://www.winehq.org\">winehq.org</a>)",
-                    "FEXCore (<a href=\"https://fex-emu.com\">fex-emu.com</a>)",
-                    "Box64 (<a href=\"https://github.com/ptitSeb/box64\">github.com/ptitSeb/box64</a>)",
-                    "Mesa Turnip / Freedreno (<a href=\"https://www.mesa3d.org\">mesa3d.org</a>)",
-                    "DXVK (<a href=\"https://github.com/doitsujin/dxvk\">github.com/doitsujin/dxvk</a>)",
-                    "VKD3D-Proton (<a href=\"https://github.com/HansKristian-Work/vkd3d-proton\">vkd3d-proton</a>)",
-                    "D8VK (<a href=\"https://github.com/AlpyneDreams/d8vk\">github.com/AlpyneDreams/d8vk</a>)"
+                    "Wine / Proton",
+                    "FEXCore",
+                    "Box64",
+                    "Mesa Turnip",
+                    "DXVK",
+                    "VKD3D-Proton",
+                    "D8VK"
             );
 
             TextView tvCreditsAndThirdPartyApps = dialog.findViewById(R.id.TVCreditsAndThirdPartyApps);
             tvCreditsAndThirdPartyApps.setText(Html.fromHtml(creditsAndThirdPartyAppsHTML, Html.FROM_HTML_MODE_LEGACY));
             tvCreditsAndThirdPartyApps.setMovementMethod(LinkMovementMethod.getInstance());
-
-            // String glibcExpVersionForkHTML = String.join("<br />",
-            // "longjunyu2's <a href=\"https://github.com/longjunyu2/winlator/tree/use-glibc-instead-of-proot\">(Fork)</a>");
-            // TextView tvGlibcExpVersionFork = dialog.findViewById(R.id.TVGlibcExpVersionFork);
-            // tvGlibcExpVersionFork.setText(Html.fromHtml(glibcExpVersionForkHTML, Html.FROM_HTML_MODE_LEGACY));
-            // tvGlibcExpVersionFork.setMovementMethod(LinkMovementMethod.getInstance());
         } catch (PackageManager.NameNotFoundException e) {
             e.printStackTrace();
         }
@@ -680,7 +659,34 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        VirexonUpdateChecker.getInstance().checkIfDue(this);
+        refreshUpdateBanner();
+    }
+
+    private void refreshUpdateBanner() {
+        if (updateBanner == null) return;
+        VirexonUpdateChecker checker = VirexonUpdateChecker.getInstance();
+        VirexonUpdateChecker.Release release = checker.getAvailable();
+        if (release == null || release.version.equals(checker.getDismissedVersion())) {
+            updateBanner.setVisibility(View.GONE);
+            return;
+        }
+        updateBanner.setVisibility(View.VISIBLE);
+        tvUpdateBannerTitle.setText(getString(R.string.update_available, release.version));
+        String stepText = checker.getStepText(this);
+        tvUpdateBannerDetail.setText(stepText != null
+                ? stepText
+                : getString(R.string.update_banner_detail, checker.getCurrentVersion()));
+        if (btUpdateBannerInstall != null) {
+            btUpdateBannerInstall.setEnabled(!checker.isBusyInstalling());
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        VirexonUpdateChecker.getInstance().removeListener(updateBannerListener);
         VirexonPrivilegeManager.release();
         super.onDestroy();
     }

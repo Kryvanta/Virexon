@@ -1,7 +1,12 @@
 // Virexon. SPDX-License-Identifier: AGPL-3.0-or-later
 package dev.kryvanta.virexon.vm;
 
+import android.content.res.AssetManager;
+
+import org.json.JSONObject;
+
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -19,6 +24,8 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -28,16 +35,18 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Embedded HTTP + MJPEG Laptop Mode server with per-session 6-digit PIN authentication and QMP power bridge.
+ * Embedded HTTP + WebSocket H.264/MJPEG Laptop Mode 2.0 server with 6-digit PIN auth and QMP bridge.
  */
 public final class VmLaptopWebServer {
 
     private static final Logger LOG = Logger.getLogger(VmLaptopWebServer.class.getName());
 
-    public static final int DEFAULT_PORT = 8766;
+    public static final int DEFAULT_PORT = 8767;
     private static final String MJPEG_BOUNDARY = "virexonframe";
     private static final int MAX_BODY_BYTES = 128 * 1024;
-    private static final int MAX_WORKERS = 12;
+    private static final int MAX_WS_PAYLOAD_BYTES = 512 * 1024;
+    private static final int WS_CLIENT_QUEUE = 48;
+    private static final int MAX_WORKERS = 16;
 
     public interface InputBridge {
         void onPointer(int mask, int x, int y);
@@ -52,20 +61,30 @@ public final class VmLaptopWebServer {
         void onReset();
     }
 
+    public interface H264StreamListener {
+        void onH264ClientsChanged(int count);
+        void onKeyFrameRequested();
+    }
+
     private final int preferredPort;
     private final InputBridge inputBridge;
     private final String webDavHintUrl;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicInteger activeStreams = new AtomicInteger(0);
+    private final CopyOnWriteArrayList<WsClient> wsClients = new CopyOnWriteArrayList<>();
+    private final Object wsLock = new Object();
     private final Object frameLock = new Object();
     private final SecureRandom secureRandom = new SecureRandom();
 
     private volatile PowerBridge powerBridge;
+    private volatile H264StreamListener h264Listener;
+    private volatile AssetManager assetManager;
     private ServerSocket serverSocket;
     private Thread acceptThread;
     private ExecutorService clientPool;
     private volatile int boundPort = -1;
     private volatile String pairingPin = "";
+    private volatile byte[] h264Config = null;
     private byte[] latestJpeg = null;
     private long frameSeq = 0L;
     private volatile int fbWidth = 0;
@@ -85,6 +104,14 @@ public final class VmLaptopWebServer {
         this.powerBridge = powerBridge;
     }
 
+    public void setAssets(AssetManager assets) {
+        this.assetManager = assets;
+    }
+
+    public void setH264StreamListener(H264StreamListener listener) {
+        this.h264Listener = listener;
+    }
+
     public int getPort() {
         return boundPort;
     }
@@ -97,8 +124,101 @@ public final class VmLaptopWebServer {
         return running.get() && boundPort > 0;
     }
 
-    public boolean hasActiveStreams() {
+    public boolean hasActiveH264Streams() {
+        return !wsClients.isEmpty();
+    }
+
+    public boolean hasActiveMjpegStreams() {
         return activeStreams.get() > 0;
+    }
+
+    public boolean hasActiveStreams() {
+        return hasActiveH264Streams() || hasActiveMjpegStreams();
+    }
+
+    public void notifyFramebufferSize(int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        boolean changed = fbWidth != width || fbHeight != height;
+        fbWidth = width;
+        fbHeight = height;
+        if (!changed) return;
+        synchronized (wsLock) {
+            h264Config = null;
+            if (!wsClients.isEmpty()) {
+                byte[] hello = VmWebSocket.frame(VmWebSocket.OP_TEXT, buildHelloJson());
+                for (WsClient client : wsClients) {
+                    client.queue.clear();
+                    client.waitingForKey = true;
+                    client.queue.offer(hello);
+                }
+            }
+        }
+        H264StreamListener l = h264Listener;
+        if (l != null && !wsClients.isEmpty()) {
+            l.onKeyFrameRequested();
+        }
+    }
+
+    public void broadcastH264Packet(byte[] data, long ptsUs, boolean isKeyFrame, boolean isConfig) {
+        if (isConfig) {
+            h264Config = data;
+            return;
+        }
+        if (!running.get() || wsClients.isEmpty() || data == null || data.length == 0) {
+            return;
+        }
+        byte[] cfg = isKeyFrame ? h264Config : null;
+        byte[] frame = VmWebSocket.frameVideoPacket(isKeyFrame, ptsUs, cfg, data);
+        boolean needKey = false;
+        synchronized (wsLock) {
+            for (WsClient client : wsClients) {
+                if (client.waitingForKey && !isKeyFrame) {
+                    continue;
+                }
+                if (client.queue.offer(frame)) {
+                    if (isKeyFrame) {
+                        client.waitingForKey = false;
+                    }
+                } else {
+                    client.queue.clear();
+                    client.queue.offer(VmWebSocket.frame(VmWebSocket.OP_TEXT, buildHelloJson()));
+                    client.waitingForKey = true;
+                    needKey = true;
+                }
+            }
+        }
+        if (needKey) {
+            H264StreamListener l = h264Listener;
+            if (l != null) l.onKeyFrameRequested();
+        }
+    }
+
+    public void broadcastAudioPacket(byte[] pcm, int length, int sampleRate, int channels) {
+        if (!running.get() || wsClients.isEmpty() || pcm == null || length <= 0) {
+            return;
+        }
+        byte[] frame = VmWebSocket.frameAudioPacket(sampleRate, channels, pcm, length);
+        synchronized (wsLock) {
+            for (WsClient client : wsClients) {
+                if (!client.waitingForKey) {
+                    client.queue.offer(frame);
+                }
+            }
+        }
+    }
+
+    public void broadcastServerClipboard(String text) {
+        if (!running.get() || wsClients.isEmpty() || text == null || text.isEmpty()) {
+            return;
+        }
+        byte[] msg = ("{\"type\":\"clip\",\"text\":\"" + VmHttpUtils.escapeJson(text) + "\"}")
+                .getBytes(StandardCharsets.UTF_8);
+        byte[] frame = VmWebSocket.frame(VmWebSocket.OP_TEXT, msg);
+        synchronized (wsLock) {
+            for (WsClient client : wsClients) {
+                client.queue.offer(frame);
+            }
+        }
     }
 
     public String getLanUrl() {
@@ -150,6 +270,11 @@ public final class VmLaptopWebServer {
         synchronized (frameLock) {
             frameLock.notifyAll();
         }
+        for (WsClient client : wsClients) {
+            client.close();
+        }
+        wsClients.clear();
+        h264Config = null;
         if (serverSocket != null) {
             try {
                 serverSocket.close();
@@ -218,6 +343,17 @@ public final class VmLaptopWebServer {
 
             boolean authorized = isAuthorized(queryMap, headers);
 
+            if ("GET".equals(method) && "/mse.js".equals(path)) {
+                byte[] js = readAssetBytes("web/mse.js");
+                if (js != null) {
+                    writeResponse(out, 200, "OK", "application/javascript; charset=utf-8", null, js);
+                } else {
+                    writeResponse(out, 404, "Not Found", "text/plain", null,
+                            "mse.js missing".getBytes(StandardCharsets.UTF_8));
+                }
+                return;
+            }
+
             if ("GET".equals(method) && "/".equals(path)) {
                 if (!authorized) {
                     byte[] loginHtml = buildPinLoginHtml().getBytes(StandardCharsets.UTF_8);
@@ -225,7 +361,7 @@ public final class VmLaptopWebServer {
                     return;
                 }
                 String setCookie = "virexon_pin=" + pairingPin + "; HttpOnly; SameSite=Strict; Path=/";
-                byte[] html = buildViewerHtml(webDavHintUrl).getBytes(StandardCharsets.UTF_8);
+                byte[] html = loadViewerHtmlBytes(webDavHintUrl);
                 writeResponse(out, 200, "OK", "text/html; charset=utf-8", setCookie, html);
                 return;
             }
@@ -233,6 +369,12 @@ public final class VmLaptopWebServer {
             if (!authorized) {
                 writeResponse(out, 401, "Unauthorized", "text/plain; charset=utf-8", null,
                         "PIN required".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+
+            if ("GET".equals(method) && "/ws".equals(path)
+                    && "websocket".equalsIgnoreCase(headers.get("upgrade"))) {
+                handleWebSocketClient(s, in, out, headers);
                 return;
             }
 
@@ -314,6 +456,188 @@ public final class VmLaptopWebServer {
                 a.getBytes(StandardCharsets.UTF_8),
                 b.getBytes(StandardCharsets.UTF_8)
         );
+    }
+
+    private byte[] buildHelloJson() {
+        int w = fbWidth > 0 ? fbWidth : 1280;
+        int h = fbHeight > 0 ? fbHeight : 720;
+        return ("{\"type\":\"hello\",\"width\":" + w + ",\"height\":" + h + "}")
+                .getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void handleWebSocketClient(
+            Socket socket,
+            InputStream in,
+            OutputStream out,
+            Map<String, String> headers
+    ) throws IOException {
+        String key = headers.get("sec-websocket-key");
+        if (key == null || key.trim().isEmpty()) {
+            writeResponse(out, 400, "Bad Request", "text/plain", null,
+                    "Missing Sec-WebSocket-Key".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        out.write(VmWebSocket.handshakeResponse(key).getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        if (!running.get()) return;
+        socket.setSoTimeout(30_000);
+
+        WsClient client = new WsClient(socket, out, VmWebSocket.frame(VmWebSocket.OP_TEXT, buildHelloJson()));
+        synchronized (wsLock) {
+            if (!running.get()) {
+                client.close();
+                return;
+            }
+            wsClients.add(client);
+        }
+        client.startWriter();
+        H264StreamListener l = h264Listener;
+        if (l != null) {
+            l.onH264ClientsChanged(wsClients.size());
+            l.onKeyFrameRequested();
+        }
+
+        try {
+            while (running.get()) {
+                VmWebSocket.Frame frame = VmWebSocket.readFrame(in, MAX_WS_PAYLOAD_BYTES);
+                if (frame.opcode == VmWebSocket.OP_CLOSE) {
+                    break;
+                } else if (frame.opcode == VmWebSocket.OP_PING) {
+                    client.queue.offer(VmWebSocket.frame(VmWebSocket.OP_PONG, frame.payload));
+                } else if (frame.opcode == VmWebSocket.OP_TEXT) {
+                    handleWsTextMessage(client, frame.text());
+                }
+            }
+        } catch (IOException ignored) {
+        } finally {
+            client.close();
+            wsClients.remove(client);
+            H264StreamListener listener = h264Listener;
+            if (listener != null) {
+                listener.onH264ClientsChanged(wsClients.size());
+            }
+        }
+    }
+
+    private void handleWsTextMessage(WsClient client, String text) {
+        try {
+            JSONObject obj = new JSONObject(text);
+            if ("keyframe".equals(obj.optString("type"))) {
+                client.waitingForKey = true;
+                H264StreamListener l = h264Listener;
+                if (l != null) l.onKeyFrameRequested();
+                return;
+            }
+            String op = obj.optString("t", "");
+            switch (op) {
+                case "ping": {
+                    long ts = obj.optLong("ts", 0L);
+                    byte[] pong = ("{\"type\":\"pong\",\"ts\":" + ts + "}").getBytes(StandardCharsets.UTF_8);
+                    client.queue.offer(VmWebSocket.frame(VmWebSocket.OP_TEXT, pong));
+                    break;
+                }
+                case "ptr":
+                    if (inputBridge != null) {
+                        inputBridge.onPointer(obj.optInt("m", 0), obj.optInt("x", 0), obj.optInt("y", 0));
+                    }
+                    break;
+                case "scroll":
+                    if (inputBridge != null) {
+                        inputBridge.onScroll(obj.optInt("x", 0), obj.optInt("y", 0), obj.optBoolean("up", true));
+                    }
+                    break;
+                case "key":
+                    if (inputBridge != null) {
+                        inputBridge.onKey(obj.optBoolean("down", false), obj.optInt("ks", 0));
+                    }
+                    break;
+                case "clip":
+                    if (inputBridge != null) {
+                        String clip = obj.optString("text", "");
+                        if (!clip.isEmpty()) {
+                            inputBridge.onClipboard(clip);
+                        }
+                    }
+                    break;
+                case "power":
+                    dispatchPower(obj.optString("op", ""));
+                    break;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private byte[] readAssetBytes(String path) {
+        AssetManager am = assetManager;
+        if (am == null) return null;
+        try (InputStream is = am.open(path);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) >= 0) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private byte[] loadViewerHtmlBytes(String davUrl) {
+        byte[] raw = readAssetBytes("web/vm.html");
+        if (raw == null) {
+            return buildViewerHtml(davUrl).getBytes(StandardCharsets.UTF_8);
+        }
+        String davLink = (davUrl != null && !davUrl.isEmpty())
+                ? "WebDAV: <code>" + VmHttpUtils.escapeHtml(davUrl) + "</code>"
+                : "";
+        String html = new String(raw, StandardCharsets.UTF_8).replace("{{WEBDAV}}", davLink);
+        return html.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static final class WsClient {
+        final Socket socket;
+        final OutputStream out;
+        final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(WS_CLIENT_QUEUE);
+        volatile boolean waitingForKey = true;
+        private Thread writerThread;
+
+        WsClient(Socket socket, OutputStream out, byte[] initialHello) {
+            this.socket = socket;
+            this.out = out;
+            this.queue.offer(initialHello);
+        }
+
+        void startWriter() {
+            writerThread = new Thread(() -> {
+                try {
+                    while (!socket.isClosed()) {
+                        byte[] frame = queue.take();
+                        if (frame.length == 0) break;
+                        out.write(frame);
+                        if (queue.isEmpty()) {
+                            out.flush();
+                        }
+                    }
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                } catch (IOException ignored) {
+                } finally {
+                    closeQuietly(socket);
+                }
+            }, "VirexonWsWrite");
+            writerThread.setDaemon(true);
+            writerThread.start();
+        }
+
+        void close() {
+            queue.clear();
+            queue.offer(new byte[0]);
+            if (writerThread != null) {
+                writerThread.interrupt();
+            }
+            closeQuietly(socket);
+        }
     }
 
     private void streamMjpeg(OutputStream out) throws IOException {

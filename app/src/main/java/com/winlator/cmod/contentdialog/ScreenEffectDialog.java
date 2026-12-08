@@ -119,7 +119,6 @@ public class ScreenEffectDialog extends ContentDialog {
             saveProfile(sProfile);
             Log.d(TAG, "Profile saved.");
 
-            // Directly calling applyEffects to ensure it's triggered
             Log.d(TAG, "Calling applyEffects() directly.");
             applyEffects(colorEffect, renderer, fxaaEffect, crtEffect, toonEffect, ntscEffect);
 
@@ -127,7 +126,6 @@ public class ScreenEffectDialog extends ContentDialog {
             dismiss(); // Close the dialog
             Log.d(TAG, "Dialog dismissed.");
         });
-
 
 
         findViewById(R.id.BTAddProfile).setOnClickListener(v -> promptAddProfile());
@@ -138,7 +136,6 @@ public class ScreenEffectDialog extends ContentDialog {
             applyEffects(colorEffect, renderer, fxaaEffect, crtEffect, toonEffect, ntscEffect);
             Log.d(TAG, "Effects applied from callback.");
 
-            // Optionally dismiss after applying effects in callback
             dismiss();
             Log.d(TAG, "Dialog dismissed after callback.");
         });
@@ -146,16 +143,13 @@ public class ScreenEffectDialog extends ContentDialog {
     }
 
     private static void applyFieldSetLabelStyle(TextView textView, boolean isDarkMode) {
-//        Context context = textView.getContext();
 
         if (isDarkMode) {
-            // Apply dark mode-specific attributes
-            textView.setTextColor(Color.parseColor("#cccccc")); // Set text color to #cccccc
-            textView.setBackgroundResource(R.color.window_background_color_dark); // Set dark background color
+            textView.setTextColor(Color.parseColor("#cccccc"));
+            textView.setBackgroundResource(R.color.window_background_color_dark);
         } else {
-            // Apply light mode-specific attributes (original FieldSetLabel)
-            textView.setTextColor(Color.parseColor("#bdbdbd")); // Set text color to #bdbdbd
-            textView.setBackgroundResource(R.color.window_background_color); // Set light background color
+            textView.setTextColor(Color.parseColor("#bdbdbd"));
+            textView.setBackgroundResource(R.color.window_background_color);
         }
     }
 
@@ -279,13 +273,11 @@ public class ScreenEffectDialog extends ContentDialog {
         Log.d(TAG, "Settings - Brightness: " + brightness + ", Contrast: " + contrast + ", Gamma: " + gamma);
         Log.d(TAG, "FXAA Enabled: " + enableFXAA + ", CRT Shader Enabled: " + enableCRTShader);
 
-        // Check ColorEffect state
         if (colorEffect == null) {
             Log.d(TAG, "ColorEffect is null, creating new instance.");
             colorEffect = new ColorEffect();
         }
 
-        // Check if renderer and effect composer are non-null
         if (renderer == null) {
             Log.e(TAG, "Renderer is null!");
             return;
@@ -296,7 +288,6 @@ public class ScreenEffectDialog extends ContentDialog {
             return;
         }
 
-        // Apply or remove ColorEffect
         if (brightness == 0 && contrast == 0 && gamma == 1.0f) {
             Log.d(TAG, "No adjustments are applied. Removing ColorEffect if it exists.");
             renderer.getEffectComposer().removeEffect(colorEffect);
@@ -309,7 +300,6 @@ public class ScreenEffectDialog extends ContentDialog {
             Log.d(TAG, "ColorEffect added/updated.");
         }
 
-        // Apply or remove FXAAEffect
         if (enableFXAA) {
             if (fxaaEffect == null) {
                 Log.d(TAG, "FXAAEffect is null, creating and adding new instance.");
@@ -323,7 +313,6 @@ public class ScreenEffectDialog extends ContentDialog {
             renderer.getEffectComposer().removeEffect(fxaaEffect);
         }
 
-        // Apply or remove CRTEffect
         if (enableCRTShader) {
             if (crtEffect == null) {
                 Log.d(TAG, "CRTEffect is null, creating and adding new instance.");
@@ -338,7 +327,6 @@ public class ScreenEffectDialog extends ContentDialog {
         }
 
 
-        // Apply or remove ToonEffect
         if (enableToonShader) {
             if (toonEffect == null) {
                 Log.d(TAG, "ToonEffect is null, creating and adding new instance.");
@@ -353,7 +341,6 @@ public class ScreenEffectDialog extends ContentDialog {
         }
 
 
-        // Apply or remove NTSCCombinedEffect
         if (enableNTSCEffect) {
             if (ntscEffect == null) {
                 Log.d(TAG, "NTSCCombinedEffect is null, creating and adding new instance.");
@@ -366,18 +353,6 @@ public class ScreenEffectDialog extends ContentDialog {
             Log.d(TAG, "NTSC Effect is disabled. Removing NTSCCombinedEffect.");
             renderer.getEffectComposer().removeEffect(ntscEffect);
         }
-
-//        // Toggle ToonEffect
-//        if (renderer != null && renderer.getEffectComposer() != null) {
-//            if (enableToonShader) {
-//                renderer.getEffectComposer().toggleToonEffect();
-//            } else {
-//                ToonEffect toonEffect = renderer.getEffectComposer().getEffect(ToonEffect.class);
-//                if (toonEffect != null) {
-//                    renderer.getEffectComposer().removeEffect(toonEffect);
-//                }
-//            }
-//        }
 
         saveProfile(sProfile);
         Log.d(TAG, "Profile saved after applying effects.");

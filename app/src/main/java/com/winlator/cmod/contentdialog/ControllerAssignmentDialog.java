@@ -36,7 +36,6 @@ public class ControllerAssignmentDialog {
     private final TextView restartRequiredView;
     private final int initialPlayerCount;
 
-    // ---------- Public entry points -----------------------------------------
 
     /** Legacy call (e.g., from MainActivity). Will try to grab WinHandler if context is XServerDisplayActivity. */
     public static void show(Context context) {
@@ -57,7 +56,6 @@ public class ControllerAssignmentDialog {
         return null;
     }
 
-    // ---------- Impl ---------------------------------------------------------
 
     private ControllerAssignmentDialog(Activity activity, int initialPlayerCount, WinHandler winHandler) {
         boolean dark = PreferenceManager.getDefaultSharedPreferences(activity)
@@ -116,7 +114,6 @@ public class ControllerAssignmentDialog {
     private void initializeViews() {
         View view = dialog.getContentView();
 
-        // Player 1
         checkBoxes[0] = view.findViewById(R.id.CBPlayer1);
         deviceNameTextViews[0] = view.findViewById(R.id.TVPlayer1DeviceName);
         assignButtons[0] = view.findViewById(R.id.BTNAssignP1);
@@ -126,7 +123,6 @@ public class ControllerAssignmentDialog {
         btnMacros[0].setOnClickListener(v ->
                 com.winlator.cmod.contentdialog.MacrosDialog.show(hostActivity, 0, winHandler));
 
-        // Player 2
         checkBoxes[1] = view.findViewById(R.id.CBPlayer2);
         deviceNameTextViews[1] = view.findViewById(R.id.TVPlayer2DeviceName);
         assignButtons[1] = view.findViewById(R.id.BTNAssignP2);
@@ -136,7 +132,6 @@ public class ControllerAssignmentDialog {
         btnMacros[1].setOnClickListener(v ->
                 com.winlator.cmod.contentdialog.MacrosDialog.show(hostActivity, 1, winHandler));
 
-        // Player 3
         checkBoxes[2] = view.findViewById(R.id.CBPlayer3);
         deviceNameTextViews[2] = view.findViewById(R.id.TVPlayer3DeviceName);
         assignButtons[2] = view.findViewById(R.id.BTNAssignP3);
@@ -146,7 +141,6 @@ public class ControllerAssignmentDialog {
         btnMacros[2].setOnClickListener(v ->
                 com.winlator.cmod.contentdialog.MacrosDialog.show(hostActivity, 2, winHandler));
 
-        // Player 4
         checkBoxes[3] = view.findViewById(R.id.CBPlayer4);
         deviceNameTextViews[3] = view.findViewById(R.id.TVPlayer4DeviceName);
         assignButtons[3] = view.findViewById(R.id.BTNAssignP4);

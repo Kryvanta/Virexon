@@ -45,7 +45,6 @@ public class SaveManager {
     }
 
     private Save loadSave(File file) {
-        // Read the JSON data from the file
         String content = FileUtils.readString(file);
         try {
             JSONObject saveData = new JSONObject(content);
@@ -54,7 +53,7 @@ public class SaveManager {
             if (containerId != -1) {
                 container = containerManager.getContainerById(containerId);  // Retrieve the associated container
             }
-            return new Save(containerManager, container, file);  // Pass the ContainerManager when creating the Save object
+            return new Save(containerManager, container, file);
         } catch (JSONException e) {
             e.printStackTrace();
             return null;
@@ -100,7 +99,6 @@ public class SaveManager {
         save.update(newTitle, newPath, newContainer);
         save.saveData();  // Save the updated data
 
-        // Rename the file if the title changes
         File newSaveFile = new File(savesDir, newTitle + ".json");
         if (!save.file.getName().equals(newSaveFile.getName())) {
             if (newSaveFile.exists()) {
@@ -114,38 +112,29 @@ public class SaveManager {
 
     public void transferSave(Save save, Container newContainer) throws IOException {
         if (save.container != null && !save.container.equals(newContainer)) {
-            // Get the source path (current save path)
             File srcPath = new File(save.path);
 
-            // Construct the destination path within the new container
             File destRootDir = new File(newContainer.getRootDir(), ".wine/drive_c");
 
-            // Calculate the relative path from the drive_c directory in the source container
             String driveCRoot = new File(save.container.getRootDir(), ".wine/drive_c").getAbsolutePath();
             String relativePath = srcPath.getAbsolutePath().substring(driveCRoot.length());
 
-            // Construct the final destination path
             File destPath = new File(destRootDir, relativePath);
 
-            // Ensure that the destination parent directories are created
             if (!destPath.getParentFile().exists() && !destPath.getParentFile().mkdirs()) {
                 throw new IOException("Failed to create directories for " + destPath.getAbsolutePath());
             }
 
-            // Log the paths for debugging
             Log.d("SaveManager", "Cloning files from " + srcPath.getAbsolutePath() + " to " + destPath.getAbsolutePath());
 
-            // Copy the files from the source path to the destination path
             if (FileUtils.copy(srcPath, destPath)) {
                 Log.d("SaveManager", "Files successfully cloned.");
             } else {
                 throw new IOException("Failed to clone files from " + srcPath.getAbsolutePath() + " to " + destPath.getAbsolutePath());
             }
 
-            // Generate a unique name for the cloned save
             String newTitle = generateUniqueTitle(save.getTitle());
 
-            // Register the cloned save as a new save
             addSave(newTitle, destPath.getAbsolutePath(), newContainer);
         } else if (save.container == null) {
             throw new IOException("Current container is null.");
@@ -157,7 +146,6 @@ public class SaveManager {
         int count = 1;
         String newTitle = baseTitle;
 
-        // Find a unique title by appending an integer
         while (saveExists(newTitle, saves)) {
             newTitle = baseTitle + " (" + count + ")";
             count++;
@@ -176,8 +164,6 @@ public class SaveManager {
     }
 
 
-
-
     public void removeSave(Save save) {
         if (save.file.exists() && !save.file.delete()) {
             throw new RuntimeException("Failed to delete save file: " + save.file.getAbsolutePath());
@@ -185,7 +171,6 @@ public class SaveManager {
     }
 
     private int generateNewSaveId() {
-        // Generate a unique ID by finding the highest existing ID and adding 1
         int maxId = 0;
         ArrayList<Save> saves = getSaves();
         for (Save save : saves) {

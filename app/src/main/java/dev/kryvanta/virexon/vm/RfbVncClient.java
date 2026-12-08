@@ -29,6 +29,9 @@ public final class RfbVncClient {
     public interface FrameListener {
         void onConnected(int width, int height, String desktopName);
         void onFramebufferUpdated(int[] pixels, int width, int height);
+        default void onFramebufferUpdated(int[] pixels, int width, int height, int dirtyX, int dirtyY, int dirtyW, int dirtyH) {
+            onFramebufferUpdated(pixels, width, height);
+        }
         void onDisconnected(String reason);
         default void onServerClipboard(String text) {}
     }
@@ -108,7 +111,6 @@ public final class RfbVncClient {
                 switch (msgType) {
                     case 0: // FramebufferUpdate
                         handleFramebufferUpdate();
-                        requestFramebufferUpdate(true, 0, 0, width, height);
                         break;
                     case 1: // SetColourMapEntries
                         in.readUnsignedByte();
@@ -268,6 +270,11 @@ public final class RfbVncClient {
     private void handleFramebufferUpdate() throws IOException {
         in.readUnsignedByte(); // padding
         int numRects = in.readUnsignedShort();
+        int dirtyMinX = Integer.MAX_VALUE;
+        int dirtyMinY = Integer.MAX_VALUE;
+        int dirtyMaxX = 0;
+        int dirtyMaxY = 0;
+        boolean hasDirty = false;
 
         for (int i = 0; i < numRects; i++) {
             int x = in.readUnsignedShort();
@@ -281,6 +288,11 @@ public final class RfbVncClient {
                     width = w;
                     height = h;
                     pixels = new int[w * h];
+                    dirtyMinX = 0;
+                    dirtyMinY = 0;
+                    dirtyMaxX = w;
+                    dirtyMaxY = h;
+                    hasDirty = true;
                 }
             } else if (encoding == ENCODING_RAW) {
                 if (w <= 0 || h <= 0) {
@@ -296,17 +308,38 @@ public final class RfbVncClient {
                 }
                 in.readFully(rawBuf, 0, byteCount);
                 decodeRawBgrxRect(rawBuf, x, y, w, h, pixels, width, height);
+                dirtyMinX = Math.min(dirtyMinX, x);
+                dirtyMinY = Math.min(dirtyMinY, y);
+                dirtyMaxX = Math.max(dirtyMaxX, x + w);
+                dirtyMaxY = Math.max(dirtyMaxY, y + h);
+                hasDirty = true;
             } else if (encoding == ENCODING_COPYRECT) {
                 int srcX = in.readUnsignedShort();
                 int srcY = in.readUnsignedShort();
                 copyRect(srcX, srcY, x, y, w, h, pixels, width, height);
+                dirtyMinX = Math.min(dirtyMinX, x);
+                dirtyMinY = Math.min(dirtyMinY, y);
+                dirtyMaxX = Math.max(dirtyMaxX, x + w);
+                dirtyMaxY = Math.max(dirtyMaxY, y + h);
+                hasDirty = true;
             } else {
                 throw new IOException("Unsupported RFB encoding: " + encoding);
             }
         }
 
-        if (listener != null && width > 0 && height > 0) {
-            listener.onFramebufferUpdated(pixels, width, height);
+        // Request next incremental update before invoking listener so QEMU prepares the next frame in parallel.
+        if (width > 0 && height > 0) {
+            requestFramebufferUpdate(true, 0, 0, width, height);
+        }
+
+        if (listener != null && hasDirty && width > 0 && height > 0) {
+            int cx = Math.max(0, Math.min(width - 1, dirtyMinX));
+            int cy = Math.max(0, Math.min(height - 1, dirtyMinY));
+            int cw = Math.max(0, Math.min(width, dirtyMaxX) - cx);
+            int ch = Math.max(0, Math.min(height, dirtyMaxY) - cy);
+            if (cw > 0 && ch > 0) {
+                listener.onFramebufferUpdated(pixels, width, height, cx, cy, cw, ch);
+            }
         }
     }
 
@@ -320,20 +353,23 @@ public final class RfbVncClient {
             int fbWidth,
             int fbHeight
     ) {
-        if (srcBytes == null || dstPixels == null || rw <= 0 || rh <= 0) return;
-        for (int row = 0; row < rh; row++) {
-            int dy = ry + row;
-            if (dy < 0 || dy >= fbHeight) continue;
-            int srcRowOffset = row * rw * 4;
-            int dstRowOffset = dy * fbWidth;
-            for (int col = 0; col < rw; col++) {
-                int dx = rx + col;
-                if (dx < 0 || dx >= fbWidth) continue;
+        if (srcBytes == null || dstPixels == null || rw <= 0 || rh <= 0 || fbWidth <= 0 || fbHeight <= 0) return;
+        int rowStart = Math.max(0, -ry);
+        int rowEnd = Math.min(rh, fbHeight - ry);
+        int colStart = Math.max(0, -rx);
+        int colEnd = Math.min(rw, fbWidth - rx);
+        if (rowStart >= rowEnd || colStart >= colEnd) return;
+
+        int srcStride = rw * 4;
+        for (int row = rowStart; row < rowEnd; row++) {
+            int srcRowOffset = row * srcStride;
+            int dstRowOffset = (ry + row) * fbWidth + rx;
+            for (int col = colStart; col < colEnd; col++) {
                 int p = srcRowOffset + col * 4;
                 int b = srcBytes[p] & 0xff;
                 int g = srcBytes[p + 1] & 0xff;
                 int r = srcBytes[p + 2] & 0xff;
-                dstPixels[dstRowOffset + dx] = 0xff000000 | (r << 16) | (g << 8) | b;
+                dstPixels[dstRowOffset + col] = 0xff000000 | (r << 16) | (g << 8) | b;
             }
         }
     }

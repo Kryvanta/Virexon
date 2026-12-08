@@ -52,7 +52,6 @@ public class SaveSettingsDialog extends ContentDialog {
         createContentView();
 
 
-        // Reload spinner data whenever the dialog is shown
         setOnShowListener(dialog -> {
             Spinner sContainer = findViewById(R.id.SContainer);
 
@@ -61,7 +60,6 @@ public class SaveSettingsDialog extends ContentDialog {
             loadContainerSpinner(sContainer);
 
 
-            // Set the selected container if in edit mode
             if (saveToEdit != null && selectedContainer != null) {
                 int containerPosition = containerManager.getContainers().indexOf(selectedContainer);
                 if (containerPosition >= 0) {
@@ -95,7 +93,6 @@ public class SaveSettingsDialog extends ContentDialog {
 
         etTitle = findViewById(R.id.ETTitle);
 
-        // Set the background resource based on isDarkMode
         etTitle.setBackgroundResource(isDarkMode ? R.drawable.edit_text_dark : R.drawable.edit_text);
 
         tvSavePath = findViewById(R.id.TVPath);
@@ -173,7 +170,7 @@ public class SaveSettingsDialog extends ContentDialog {
         Intent intent = new Intent(activity, CustomFilePickerActivity.class);
         intent.putExtra("initialDirectory", dynamicPath);
         intent.putExtra("isEditing", saveToEdit != null); // Pass if we are in edit mode
-        intent.putExtra("editingPath", saveToEdit != null ? saveToEdit.path : dynamicPath); // Pass the current path if editing
+        intent.putExtra("editingPath", saveToEdit != null ? saveToEdit.path : dynamicPath);
 
         activity.startActivityForResult(intent, REQUEST_CODE_CUSTOM_FILE_PICKER);
     }

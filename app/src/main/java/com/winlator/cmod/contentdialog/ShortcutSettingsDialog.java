@@ -1,7 +1,6 @@
 package com.winlator.cmod.contentdialog;
 
 
-
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -74,16 +73,7 @@ public class ShortcutSettingsDialog extends ContentDialog {
         setTitle(shortcut.name);
         setIcon(R.drawable.icon_settings);
 
-        // Initialize the ContentsManager
         ContainerManager containerManager = shortcut.container.getManager();
-
-//        if (containerManager != null) {
-//            this.contentsManager = new ContentsManager(containerManager.getContext());
-//            this.contentsManager.syncTurnipContents();
-//        } else {
-//            Toast.makeText(fragment.getContext(), "Failed to initialize container manager. Please try again.", Toast.LENGTH_SHORT).show();
-//            return;
-//        }
 
         createContentView();
     }
@@ -99,12 +89,9 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         applyDynamicStyles(findViewById(R.id.LLContent), isDarkMode);
 
-        // Initialize the turnip version TextView
         tvGraphicsDriverVersion = findViewById(R.id.TVGraphicsDriverVersion);
 
-        // Get the shared preferences and check the legacy mode status
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-//        boolean isLegacyModeEnabled = preferences.getBoolean("legacy_mode_enabled", false);
 
         final EditText etName = findViewById(R.id.ETName);
         etName.setText(shortcut.name);
@@ -113,7 +100,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         etExecArgs.setText(shortcut.getExtra("execArgs"));
 
         ContainerDetailFragment containerDetailFragment = new ContainerDetailFragment(shortcut.container.id);
-//        containerDetailFragment.loadScreenSizeSpinner(getContentView(), shortcut.getExtra("screenSize", shortcut.container.getScreenSize()));
 
         loadScreenSizeSpinner(getContentView(), shortcut.getExtra("screenSize", shortcut.container.getScreenSize()), isDarkMode);
 
@@ -170,29 +156,23 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         loadBox64VersionSpinner(context, contentsManager, sBox64Version, wineInfo.isArm64EC());
 
-        // Add this part to set the initial spinner selection based on the shortcut
         String currentBox64Version = shortcut.getExtra("box64Version", shortcut.container.getBox64Version());
         if (currentBox64Version != null) {
             AppUtils.setSpinnerSelectionFromValue(sBox64Version, currentBox64Version);
         } else {
-            // Default selection or use a preferred default version
             AppUtils.setSpinnerSelectionFromValue(sBox64Version, DefaultVersion.BOX64);
         }
 
-        // Set OnItemSelectedListener for the Box64 version spinner
         sBox64Version.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String selectedVersion = parent.getItemAtPosition(position).toString();
                 box64Version = selectedVersion;  // Update the class-level variable
-                // Update the shortcut extra immediately, or wait until saveData() is called
                 shortcut.putExtra("box64Version", selectedVersion);
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
-                // This method must be implemented, even if it's empty.
-                // Optional: You can handle the case where no item is selected, if needed.
             }
         });
 
@@ -211,61 +191,11 @@ public class ShortcutSettingsDialog extends ContentDialog {
             llSecondaryExecOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
         });
 
-        // Initialize the TextView for the legacy mode message
-//        TextView tvLegacyInputMessage = findViewById(R.id.TVLegacyInputMessage);
 
         final CheckBox cbFullscreenStretched =  findViewById(R.id.CBFullscreenStretched);
         boolean fullscreenStretched = shortcut.getExtra("fullscreenStretched", "0").equals("1");
         cbFullscreenStretched.setChecked(fullscreenStretched);
 
-
-//        final Runnable showInputWarning = () -> ContentDialog.alert(context, R.string.enable_xinput_and_dinput_same_time, null);
-//        final CheckBox cbEnableXInput = findViewById(R.id.CBEnableXInput);
-//        final CheckBox cbEnableDInput = findViewById(R.id.CBEnableDInput);
-//        final View llDInputType = findViewById(R.id.LLDinputMapperType);
-//        final View btHelpXInput = findViewById(R.id.BTXInputHelp);
-//        final View btHelpDInput = findViewById(R.id.BTDInputHelp);
-//        Spinner SDInputType = findViewById(R.id.SDInputType);
-//        int inputType = Integer.parseInt(shortcut.getExtra("inputType", String.valueOf(shortcut.container.getInputType())));
-
-//        if (isLegacyModeEnabled) {
-//            // Display legacy mode message and hide input controls
-//            tvLegacyInputMessage.setText("You are in 7.1.2 legacy input mode. Advanced input settings are not available.");
-//            tvLegacyInputMessage.setVisibility(View.VISIBLE);
-//            // In legacy mode, hide all input-related UI elements
-//            cbEnableXInput.setVisibility(View.GONE);
-//            cbEnableDInput.setVisibility(View.GONE);
-//            llDInputType.setVisibility(View.GONE);
-//            btHelpXInput.setVisibility(View.GONE);
-//            btHelpDInput.setVisibility(View.GONE);
-//            SDInputType.setVisibility(View.GONE);
-//        } else {
-//            cbEnableXInput.setChecked((inputType & WinHandler.FLAG_INPUT_TYPE_XINPUT) == WinHandler.FLAG_INPUT_TYPE_XINPUT);
-//            cbEnableDInput.setChecked((inputType & WinHandler.FLAG_INPUT_TYPE_DINPUT) == WinHandler.FLAG_INPUT_TYPE_DINPUT);
-//            cbEnableDInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
-//                llDInputType.setVisibility(isChecked?View.VISIBLE:View.GONE);
-//                if (isChecked && cbEnableXInput.isChecked())
-//                    showInputWarning.run();
-//            });
-//            cbEnableXInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
-//                if (isChecked && cbEnableDInput.isChecked())
-//                    showInputWarning.run();
-//            });
-//            btHelpXInput.setOnClickListener(v -> AppUtils.showHelpBox(context, v, R.string.help_xinput));
-//            btHelpDInput.setOnClickListener(v -> AppUtils.showHelpBox(context, v, R.string.help_dinput));
-//            SDInputType.setSelection(((inputType & WinHandler.FLAG_DINPUT_MAPPER_STANDARD) == WinHandler.FLAG_DINPUT_MAPPER_STANDARD) ? 0 : 1);
-//            llDInputType.setVisibility(cbEnableDInput.isChecked()?View.VISIBLE:View.GONE);
-//
-//            // Always show input-related UI elements when not in legacy mode
-//            cbEnableXInput.setVisibility(View.VISIBLE);
-//            cbEnableDInput.setVisibility(View.VISIBLE);
-//            llDInputType.setVisibility(View.VISIBLE);
-//            btHelpXInput.setVisibility(View.VISIBLE);
-//            btHelpDInput.setVisibility(View.VISIBLE);
-//            SDInputType.setVisibility(View.VISIBLE);
-//
-//
-//        }
 
         final CheckBox cbForceFullscreen = findViewById(R.id.CBForceFullscreen);
         cbForceFullscreen.setChecked(shortcut.getExtra("forceFullscreen", "0").equals("1"));
@@ -295,7 +225,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         loadControlsProfileSpinner(sControlsProfile, shortcut.getExtra("controlsProfile", "0"));
 
         final CheckBox cbDisabledXInput = findViewById(R.id.CBDisabledXInput);
-        // Set the initial value based on the shortcut extras
         boolean isXInputDisabled = shortcut.getExtra("disableXinput", "0").equals("1");
         cbDisabledXInput.setChecked(isXInputDisabled);
 
@@ -306,16 +235,11 @@ public class ShortcutSettingsDialog extends ContentDialog {
         cbGStreamerWorkaroundToggle.setChecked(isGStreamerWorkaroundEnabled.equals("1") ? true : false);
 
 
-
         cbGStreamerWorkaroundToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked && cbGStreamerWorkaroundToggle.isChecked())
                 showGStreamerWorkaroundWarning.run();
         });
 
-
-//        final CheckBox cbRelativeMouseMovement = findViewById(R.id.CBRelativeMouseMovement);
-//        String isRelativeMouseMovement = shortcut.getExtra("relativeMouseMovement", shortcut.container.isRelativeMouseMovement() ? "1" : "0");
-//        cbRelativeMouseMovement.setChecked(isRelativeMouseMovement.equals("1") ? true : false);
 
         final CheckBox cbSimTouchScreen = findViewById(R.id.CBTouchscreenMode);
         String isTouchScreenMode = shortcut.getExtra("simTouchScreen");
@@ -403,20 +327,16 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         final CPUListView cpuListView = findViewById(R.id.CPUListView);
         cpuListView.setCheckedCPUList(shortcut.getExtra("cpuList", shortcut.container.getCPUList(true)));
-//        final CPUListView cpuListViewWoW64 = findViewById(R.id.CPUListViewWoW64);
-//        cpuListViewWoW64.setCheckedCPUList(shortcut.getExtra("cpuListWoW64", shortcut.container.getCPUListWoW64(true)));
 
         setOnConfirmCallback(() -> {
             String name = etName.getText().toString().trim();
             boolean nameChanged = !shortcut.name.equals(name) && !name.isEmpty();
 
-            // First, handle renaming if the name has changed
             if (nameChanged) {
                 renameShortcut(name);
             }
 
 
-            // Determine if renaming is needed
             boolean renamingSuccess = !nameChanged || new File(shortcut.file.getParent(), name + ".desktop").exists();
 
             if (renamingSuccess) {
@@ -430,19 +350,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 String midiSoundFont = sMIDISoundFont.getSelectedItemPosition() == 0 ? "" : sMIDISoundFont.getSelectedItem().toString();
                 String screenSize = containerDetailFragment.getScreenSize(getContentView());
 
-//                int finalInputType = 0;
-//                finalInputType |= cbEnableXInput.isChecked() ? WinHandler.FLAG_INPUT_TYPE_XINPUT : 0;
-//                finalInputType |= cbEnableDInput.isChecked() ? WinHandler.FLAG_INPUT_TYPE_DINPUT : 0;
-//                finalInputType |= SDInputType.getSelectedItemPosition() == 0 ?  WinHandler.FLAG_DINPUT_MAPPER_STANDARD : WinHandler.FLAG_DINPUT_MAPPER_XINPUT;
-
-
-//                shortcut.putExtra("inputType", String.valueOf(finalInputType));
 
                 boolean disabledXInput = cbDisabledXInput.isChecked();
                 shortcut.putExtra("disableXinput", disabledXInput ? "1" : null);
 
-//                boolean relativeMouseMovement = cbRelativeMouseMovement.isChecked();
-//                shortcut.putExtra("relativeMouseMovement", relativeMouseMovement ? "1" : "0");
 
                 boolean gstreamerWorkaround = cbGStreamerWorkaroundToggle.isChecked();
                 shortcut.putExtra("gstreamerWorkaround", gstreamerWorkaround ? "1" : "0");
@@ -479,7 +390,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 shortcut.putExtra("wincomponents", !wincomponents.equals(shortcut.container.getWinComponents()) ? wincomponents : null);
 
 
-
                 String envVars = envVarsView.getEnvVars();
 
                 shortcut.putExtra("envVars", !envVars.isEmpty() ? envVars : null);
@@ -509,18 +419,13 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 String cpuList = cpuListView.getCheckedCPUListAsString();
                 shortcut.putExtra("cpuList", !cpuList.equals(shortcut.container.getCPUList(true)) ? cpuList : null);
 
-//                String cpuListWoW64 = cpuListViewWoW64.getCheckedCPUListAsString();
-//                shortcut.putExtra("cpuListWoW64", !cpuListWoW64.equals(shortcut.container.getCPUListWoW64(true)) ? cpuListWoW64 : null);
 
-                // Save all changes to the shortcut
                 shortcut.saveData();
-//
                 FEXCoreManager.saveFEXCoreSpinners(shortcut.container, sFEXCoreTSOPreset, sFEXCoreMultiBlock, sFEXCoreX87ReducedPrecision); 
             }
         });
     }
 
-    // Utility method to apply styles to dynamically added TextViews based on their content
     private void applyFieldSetLabelStylesDynamically(ViewGroup rootView, boolean isDarkMode) {
         for (int i = 0; i < rootView.getChildCount(); i++) {
             View child = rootView.getChildAt(i);
@@ -528,7 +433,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 applyFieldSetLabelStylesDynamically((ViewGroup) child, isDarkMode); // Recursive call for nested ViewGroups
             } else if (child instanceof TextView) {
                 TextView textView = (TextView) child;
-                // Apply the style based on the content of the TextView
                 if (isFieldSetLabel(textView.getText().toString())) {
                     applyFieldSetLabelStyle(textView, isDarkMode);
                 }
@@ -536,7 +440,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         }
     }
 
-    // Method to check if the text content matches any fieldset label
     private boolean isFieldSetLabel(String text) {
         return text.equalsIgnoreCase("DirectX") ||
                 text.equalsIgnoreCase("General") ||
@@ -547,7 +450,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
     }
 
     public void onWinComponentsViewsAdded(boolean isDarkMode) {
-        // Apply styles to all dynamically added TextViews
         ViewGroup llContent = findViewById(R.id.LLContent);
         applyFieldSetLabelStylesDynamically(llContent, isDarkMode);
     }
@@ -584,11 +486,9 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
     private void applyDynamicStyles(View view, boolean isDarkMode) {
 
-        // Update edit text
         EditText etName = view.findViewById(R.id.ETName);
         applyDarkThemeToEditText(etName, isDarkMode);
 
-        // Update Spinners
         Spinner sGraphicsDriver = view.findViewById(R.id.SGraphicsDriver);
         Spinner sDXWrapper = view.findViewById(R.id.SDXWrapper);
         Spinner sDDrawrapper = view.findViewById(R.id.SDDrawrapper);
@@ -597,7 +497,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         Spinner sBox64Preset = view.findViewById(R.id.SBox64Preset);
         Spinner sControlsProfile = view.findViewById(R.id.SControlsProfile);
         Spinner sRCFile = view.findViewById(R.id.SRCFile);
-//        Spinner sDInputType = view.findViewById(R.id.SDInputType);
         Spinner sMIDISoundFont = view.findViewById(R.id.SMIDISoundFont);
         Spinner sBox64Version = view.findViewById(R.id.SBox64Version);
         Spinner sFEXCoreVersion = view.findViewById(R.id.SFEXCoreVersion);
@@ -607,7 +506,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         Spinner sStartupSelection = findViewById(R.id.SStartupSelection);
         
 
-        // Set dark or light mode background for spinners
         sGraphicsDriver.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sDXWrapper.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sDDrawrapper.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
@@ -616,7 +514,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         sBox64Preset.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sControlsProfile.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sRCFile.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
-//        sDInputType.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sMIDISoundFont.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sBox64Version.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sFEXCoreTSOPreset.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
@@ -625,23 +522,19 @@ public class ShortcutSettingsDialog extends ContentDialog {
         sFEXCoreVersion.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
         sStartupSelection.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
-//        EditText etLC_ALL = view.findViewById(R.id.ETlcall);
         EditText etExecArgs = view.findViewById(R.id.ETExecArgs);
 
-//        applyDarkThemeToEditText(etLC_ALL, isDarkMode);
         applyDarkThemeToEditText(etExecArgs, isDarkMode);
 
     }
 
     private void applyFieldSetLabelStyle(TextView textView, boolean isDarkMode) {
         if (isDarkMode) {
-            // Apply dark mode-specific attributes
-            textView.setTextColor(Color.parseColor("#cccccc")); // Set text color to #cccccc
-            textView.setBackgroundColor(Color.parseColor("#424242")); // Set dark background color
+            textView.setTextColor(Color.parseColor("#cccccc"));
+            textView.setBackgroundColor(Color.parseColor("#424242"));
         } else {
-            // Apply light mode-specific attributes
-            textView.setTextColor(Color.parseColor("#bdbdbd")); // Set text color to #bdbdbd
-            textView.setBackgroundResource(R.color.window_background_color); // Set light background color
+            textView.setTextColor(Color.parseColor("#bdbdbd"));
+            textView.setBackgroundResource(R.color.window_background_color);
         }
     }
 
@@ -669,16 +562,12 @@ public class ShortcutSettingsDialog extends ContentDialog {
         File oldDesktopFile = shortcut.file; // Reference to the old file
         File newDesktopFile = new File(parent, newName + ".desktop");
 
-        // Rename the desktop file if the new one doesn't exist
         if (!newDesktopFile.isFile() && oldDesktopFile.renameTo(newDesktopFile)) {
-            // Successfully renamed, update the shortcut's file reference
             updateShortcutFileReference(newDesktopFile); // New helper method
 
-            // As a precaution, delete any remaining old file
             deleteOldFileIfExists(oldDesktopFile);
         }
 
-        // Rename link file if applicable
         File linkFile = new File(parent, shortcut.name + ".lnk");
         if (linkFile.isFile()) {
             File newLinkFile = new File(parent, newName + ".lnk");
@@ -690,7 +579,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 Icon.createWithBitmap(shortcut.icon), shortcut.getExtra("uuid"));
     }
 
-    // Method to ensure no old file remains
     private void deleteOldFileIfExists(File oldFile) {
         if (oldFile.exists()) {
             if (!oldFile.delete()) {
@@ -699,7 +587,6 @@ public class ShortcutSettingsDialog extends ContentDialog {
         }
     }
 
-    // Update the shortcut's file reference to ensure saveData() writes to the correct file
     private void updateShortcutFileReference(File newFile) {
         try {
             Field fileField = Shortcut.class.getDeclaredField("file");
@@ -715,18 +602,14 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final View view = getContentView();
         final Context context = view.getContext();
 
-        // Retrieve the existing EnvVarsView
         final EnvVarsView envVarsView = view.findViewById(R.id.EnvVarsView);
 
-        // Update the dark mode setting of the existing instance
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         boolean isDarkMode = prefs.getBoolean("dark_mode", true);
         envVarsView.setDarkMode(isDarkMode);
 
-        // Set the environment variables in the existing EnvVarsView
         envVarsView.setEnvVars(new EnvVars(shortcut.getExtra("envVars")));
 
-        // Set the click listener for adding new environment variables
         view.findViewById(R.id.BTAddEnvVar).setOnClickListener((v) ->
                 new AddEnvVarDialog(context, envVarsView).show()
         );

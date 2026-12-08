@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Winlator</string>
+    <string name="app_name">Virexon</string>
     <string name="run">运行</string>
     <string name="edit">编辑</string>
     <string name="remove">删除</string>
@@ -244,8 +244,7 @@
     <string name="reinstall_imagefs">重新安装文件系统</string>
     <string name="do_you_want_to_reinstall_imagefs">您想要重新安装文件系统吗？该操作会恢复文件系统，您的容器不会被更改。</string>
     <string name="unable_to_remove_content_since_container_using">无法删除该附加内容，因为 %s 正在使用该版本Wine.</string>
-    <string name="get_more_contents_form_github">你可以访问 https://github.com/longjunyu2/winlator/releases 获取更多附加内容。</string>
-    <string name="use_xr">使用 OpenXR 集成</string>
+    <string name="get_more_contents_form_github">你可以访问 https://github.com/Kryvanta/Virexon/releases 获取更多附加内容。</string>
     <string name="nav_tab_vm">Windows</string>
     <string name="nav_tab_containers">容器</string>
     <string name="nav_tab_library">库</string>
@@ -262,4 +261,37 @@
     <string name="vm_external_status_connected">外接屏: %1$s</string>
     <string name="vm_external_status_disconnected">外接屏: 未连接</string>
     <string name="launch_on_external_display">在外接显示器启动</string>
+    <string name="vm_trackpad_mode_badge">触控板模式</string>
+    <string name="vm_trackpad_gestures">单指: 移动, 轻点 = 左键; 双指: 滚动, 轻点 = 右键; 双击按住: 拖拽</string>
+    <string name="vm_trackpad_btn_left">左键</string>
+    <string name="vm_trackpad_btn_middle">中键</string>
+    <string name="vm_trackpad_btn_right">右键</string>
+    <string name="vm_trackpad_use_phone_screen">手机屏幕</string>
+    <string name="auto_preset_title">硬件自适应预设</string>
+    <string name="auto_preset_recommended">推荐</string>
+    <string name="auto_preset_gaming">游戏</string>
+    <string name="auto_preset_compat">兼容</string>
+    <string name="auto_preset_applied">已应用硬件预设: %1$s</string>
+    <string name="updates_section">应用更新</string>
+    <string name="check_for_updates">检查更新</string>
+    <string name="auto_check_updates">启动时自动检查更新</string>
+    <string name="update_checking">正在检查...</string>
+    <string name="update_unreachable">无法连接到 GitHub, 请稍后再试。</string>
+    <string name="update_available">已有新版本 Virexon %1$s</string>
+    <string name="update_latest">Virexon %1$s 已是最新版本</string>
+    <string name="update_install">更新到 %1$s</string>
+    <string name="update_action">更新</string>
+    <string name="update_banner_detail">当前: %1$s - 保留虚拟机与容器数据</string>
+    <string name="update_downloading">正在下载... %1$d%%</string>
+    <string name="update_downloading_toast">正在下载 Virexon %1$s...</string>
+    <string name="update_installing">正在打开安装器...</string>
+    <string name="update_download_failed">下载更新失败: %1$s</string>
+    <string name="update_install_failed">无法打开 Android 安装程序。</string>
+    <string name="crash_notice">Virexon 上次意外退出。是否将错误报告发送到 GitHub 以便修复? 提交前您可以查看内容。</string>
+    <string name="crash_send">发送报告</string>
+    <string name="crash_copy">复制错误</string>
+    <string name="copy_diagnostics">复制诊断信息</string>
+    <string name="diagnostics_copied">已复制诊断报告。</string>
+    <string name="report_bug_github">在 GitHub 上报告错误</string>
+    <string name="vm_laptop_qr_hint">使用手机或电脑相机扫码即可打开虚拟机中心</string>
 </resources>

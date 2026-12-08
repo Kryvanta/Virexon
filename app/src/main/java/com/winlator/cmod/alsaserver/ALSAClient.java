@@ -64,7 +64,6 @@ public class ALSAClient {
             streamPtr = simulatedCreate(dataType.ordinal(), channelCount, sampleRate, bufferSize);
             mirrorStreamPtr = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
         } else {
-            // In normal mode, create only the real stream and assign it to streamPtr
             streamPtr = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
             mirrorStreamPtr = 0; // Ensure mirror is null
         }
@@ -141,7 +140,6 @@ public class ALSAClient {
                 data.rewind();
                 mirrorData.rewind();
             } else {
-                // Normal Mode: Write directly to the real stream
                 int framesWritten = write(streamPtr, data, numFrames);
                 if (framesWritten > 0) position += framesWritten;
                 data.rewind();
@@ -149,20 +147,12 @@ public class ALSAClient {
         }
     }
 
-    /**
-     * This is the new method to handle audio device changes.
-     * It will be called from the Android system when a device is connected or disconnected.
-     */
     public void onAudioDeviceChanged() {
-        // This entire feature is designed for reflector mode.
-        // If we are in normal mode, the underlying connection to Wine is
-        // likely broken, and we should do nothing.
         if (!reflectorMode) {
             System.out.println("Audio device change detected, but reflector mode is off. Ignoring.");
             return;
         }
 
-        // --- REFLECTOR MODE LOGIC ---
         // The pacer (streamPtr) is safe. We only need to rebuild the hardware stream (mirrorStreamPtr).
         if (mirrorStreamPtr != 0) {
             System.out.println("Tearing down old playback stream...");

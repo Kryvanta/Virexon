@@ -52,7 +52,6 @@ import java.util.concurrent.TimeUnit;
 public class WinHandler {
     private static final String TAG = "WinHandler";
 
-    // --- Networking ----------------------------------------------------------
     private static final short SERVER_PORT = 7947;
     private static final short CLIENT_PORT = 7946;
 
@@ -73,13 +72,11 @@ public class WinHandler {
     private boolean running = false;
     private byte inputType = DEFAULT_INPUT_TYPE;
 
-    // --- Context / managers --------------------------------------------------
     private final XServerDisplayActivity activity;
     private final ControllerManager controllerManager;
     private SharedPreferences preferences;
     private OnGetProcessInfoListener onGetProcessInfoListener;
 
-    // --- Controller assignment ----------------------------------------------
     public static final int MAX_PLAYERS = 4; // P1..P4
     private final MappedByteBuffer[] extraGamepadBuffers = new MappedByteBuffer[MAX_PLAYERS - 1]; // P2..P4
     private final ExternalController[] extraControllers   = new ExternalController[MAX_PLAYERS - 1];
@@ -96,14 +93,12 @@ public class WinHandler {
 
     private boolean virtualExclusiveP1 = true;
 
-    // --- Gyro state ----------------------------------------------------------
     private boolean gyroEnabled = false;
     private boolean isToggleMode = false;
     private boolean isGyroActive = false;       // live armed state (toggle/hold)
     private boolean processGyroWithLeftTrigger = false;
     private int     gyroTriggerButton;
 
-    // tuning
     private float gyroSensitivityX = 0.35f;
     private float gyroSensitivityY = 0.25f;
     private float smoothingFactor  = 0.45f;
@@ -111,7 +106,6 @@ public class WinHandler {
     private boolean invertGyroY    = false;
     private float gyroDeadzone     = 0.01f;
 
-    // filtered output applied to RX/RY
     private float smoothGyroX = 0f;
     private float smoothGyroY = 0f;
     private float gyroX = 0f;
@@ -121,7 +115,6 @@ public class WinHandler {
     private float lastSentGY = 0f;
     private static final float EPS = 1e-4f; // snap-to-zero threshold
 
-    // virtual gamepad cache (for when no physical P1 controller exists)
     private GamepadState lastVirtualState;
     private volatile boolean hasVirtualState = false;
 
@@ -130,12 +123,10 @@ public class WinHandler {
 
     private boolean lastVirtualActivatorPressed = false;
 
-    // --- Rumble cache per-slot ----------------------------------------------
     private final short[] lastLow  = new short[MAX_PLAYERS];
     private final short[] lastHigh = new short[MAX_PLAYERS];
     private Thread rumblePollerThread;
 
-    // --- Turbo (autofire) ----------------------------------------------------
     private static final int BUTTON_COUNT = 15; // length of sdlButtons
     private static final int MAX_SLOTS = MAX_PLAYERS; // 4
     private final boolean[][] turboEnabled = new boolean[MAX_SLOTS][BUTTON_COUNT];
@@ -149,7 +140,6 @@ public class WinHandler {
 
     private volatile boolean anyTurboEnabled = false;
 
-    // ------------------------------------------------------------------------
 
     public WinHandler(XServerDisplayActivity activity) {
         this.activity = activity;
@@ -157,15 +147,12 @@ public class WinHandler {
         this.preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
     }
 
-    // ========================== Public control ===============================
 
     public void start() {
-        // Create/Map shared memory files (P1 + P2..P4)
         try {
             localhost = InetAddress.getLocalHost();
 
             File tmpDir = ImageFs.find(activity).getTmpDir();
-            // P1
             String p1Path = new File(tmpDir, "gamepad.mem").getPath();
             File p1 = new File(p1Path);
             p1.getParentFile().mkdirs();
@@ -176,7 +163,6 @@ public class WinHandler {
                 Log.i(TAG, "Mapped SHM for Player 1");
             }
 
-            // P2..P4
             for (int i = 0; i < extraGamepadBuffers.length; i++) {
                 String path = new File(tmpDir, "gamepad" + (i + 1) + ".mem").getPath();
                 File f = new File(path);
@@ -232,13 +218,11 @@ public class WinHandler {
         }
     }
 
-    // ========================== Gyro API (called by MotionControls) =========
 
     public void setGyroEnabled(boolean enabled) { this.gyroEnabled = enabled; }
     public void setGyroTriggerButton(int keycode) { this.gyroTriggerButton = keycode; }
     public void setGyroToggleMode(boolean toggle) { this.isToggleMode = toggle; }
     public void setProcessGyroWithLeftTrigger(boolean onlyLT) { this.processGyroWithLeftTrigger = onlyLT; }
-
 
 
     public void setGyroSensitivityX(float v) { this.gyroSensitivityX = v; }
@@ -254,7 +238,6 @@ public class WinHandler {
     /** Called on every sensor sample (yaw=X, pitch=Y mapping happens in MotionControls). */
     public void updateGyroData(float rawGyroX, float rawGyroY) {
         if (!gyroEnabled) {
-            // Reset to zero immediately if gyro is disabled.
             if (gyroX != 0f || gyroY != 0f) {
                 gyroX = gyroY = 0f;
                 sendGamepadState();
@@ -268,7 +251,6 @@ public class WinHandler {
         boolean active = isGyroActive || (processGyroWithLeftTrigger && isLeftTriggerPressed());
 
         if (!active) {
-            // Reset immediately to zero when not active.
             if (gyroX != 0f || gyroY != 0f) {
                 gyroX = gyroY = 0f;
                 sendGamepadState();
@@ -279,13 +261,10 @@ public class WinHandler {
             return;
         }
 
-        // ---- Active gyro processing ----
 
-        // Apply deadzone
         rawGyroX = Math.abs(rawGyroX) < gyroDeadzone ? 0f : rawGyroX;
         rawGyroY = Math.abs(rawGyroY) < gyroDeadzone ? 0f : rawGyroY;
 
-        // Inversion
         if (invertGyroX) rawGyroX = -rawGyroX;
         if (invertGyroY) rawGyroY = -rawGyroY;
 
@@ -302,11 +281,9 @@ public class WinHandler {
         if (rawGyroY == 0f) smoothGyroY = 0f;
         else smoothGyroY = smoothGyroY * smoothingFactor + gy * (1f - smoothingFactor);
 
-        // Clamp into stick range
         gyroX = Mathf.clamp(smoothGyroX, -0.95f, 0.95f);
         gyroY = Mathf.clamp(smoothGyroY, -0.95f, 0.95f);
 
-        // Only send updates if significant change occurs
         if (Math.abs(gyroX - lastSentGX) > EPS || Math.abs(gyroY - lastSentGY) > EPS) {
             sendGamepadState();
             pokeSharedMemory();
@@ -339,7 +316,6 @@ public class WinHandler {
         }
     }
 
-    // ========================== Event handling ==============================
 
     public boolean onGenericMotionEvent(MotionEvent event) {
         int deviceId = event.getDeviceId();
@@ -353,35 +329,6 @@ public class WinHandler {
             return true; // consume quietly
         }
 
-        // Saved for reference - can re-enable if regex loop is avoided
-        // Prompt for inactive/unassigned controllers
-//        String groupKey = ControllerManager.makePhysicalGroupKey(device);
-//        if ((assignedSlot == -1 || !controllerManager.isSlotEnabled(assignedSlot))
-//                && !ignoredDeviceIds.contains(deviceId)
-//                && !ignoredGroups.contains(groupKey)) {
-//
-//            if (!isShowingAssignDialog) {
-//                isShowingAssignDialog = true;
-//                activity.runOnUiThread(() -> {
-//                    String checkboxMessage = "Don't prompt for this controller again.";
-//                    ContentDialog.confirmWithCheckbox(
-//                            activity,
-//                            device.getName() + " Detected\n\nThis controller is not active. Open assignment menu?",
-//                            checkboxMessage,
-//                            (result) -> {
-//                                if (result.confirmed) {
-//                                    ControllerAssignmentDialog.show(activity);
-//                                } else if (result.checkboxChecked) {
-//                                    ignoredDeviceIds.add(deviceId);
-//                                }
-//                                isShowingAssignDialog = false;
-//                            });
-//                });
-//            }
-//            return true;
-//        }
-
-        // P1
         if (assignedSlot == 0) {
             if (currentController == null || currentController.getDeviceId() != deviceId) {
                 currentController = ExternalController.getController(deviceId);
@@ -393,7 +340,6 @@ public class WinHandler {
                     writeStateToMappedBuffer(currentController.state, gamepadBuffer, true, /*slot*/0);
                 }
 
-                // Trigger button as analog (L2/R2)
                 if (gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_L2 || gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_R2) {
                     float triggerValue = (gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_L2)
                             ? event.getAxisValue(MotionEvent.AXIS_LTRIGGER)
@@ -411,7 +357,6 @@ public class WinHandler {
                 return handled;
             }
         }
-        // P2..P4
         else if (assignedSlot > 0) {
             int idx = assignedSlot - 1;
             ExternalController extra = extraControllers[idx];
@@ -449,31 +394,6 @@ public class WinHandler {
         }
 
 
-        // Saved for reference - can re-enable if regex loop is avoided
-        // Prompt for inactive/unassigned on DOWN
-//        if (isDown
-//                && ((assignedSlot == -1 || !controllerManager.isSlotEnabled(assignedSlot))
-//                && !ignoredGroups.contains(ControllerManager.makePhysicalGroupKey(device))
-//                && !ignoredDeviceIds.contains(deviceId))) {
-//
-//            if (!isShowingAssignDialog) {
-//                isShowingAssignDialog = true;
-//                activity.runOnUiThread(() -> {
-//                    String msg = "This controller is not active. Open assignment menu? (" + device.getName() + ")";
-//                    String checkboxMessage = "Don't prompt for this controller again.";
-//                    ContentDialog.confirmWithCheckbox(activity, msg, checkboxMessage, result -> {
-//                        if (result.confirmed) {
-//                            ControllerAssignmentDialog.show(activity);
-//                        } else if (result.checkboxChecked) {
-//                            ignoredDeviceIds.add(deviceId);
-//                        }
-//                        isShowingAssignDialog = false;
-//                    });
-//                });
-//            }
-//            return true;
-//        }
-
         if (assignedSlot == -1) return false;
 
         ExternalController controller;
@@ -501,7 +421,6 @@ public class WinHandler {
 
         boolean handled = controller.updateStateFromKeyEvent(event);
         if (handled) {
-            // Gyro trigger only for P1
             if (assignedSlot == 0 && keyCode == gyroTriggerButton && event.getRepeatCount() == 0) {
                 if (isDown) {
                     isGyroActive = isToggleMode ? !isGyroActive : true;
@@ -516,7 +435,6 @@ public class WinHandler {
         return handled;
     }
 
-    // ========================== UDP helpers =================================
 
     private void handleRequest(byte requestCode, final int port) {
         switch (requestCode) {
@@ -525,7 +443,6 @@ public class WinHandler {
 
                 preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
 
-                // Input/gyro prefs
                 gyroEnabled       = preferences.getBoolean("gyro_enabled", false);
                 gyroTriggerButton = preferences.getInt("gyro_trigger_button", KeyEvent.KEYCODE_BUTTON_L1);
                 isToggleMode      = preferences.getInt("gyro_mode", 0) == 1;
@@ -538,7 +455,6 @@ public class WinHandler {
                     xinputDisabled = preferences.getBoolean("xinput_toggle", false);
                 }
 
-                // Gyro tuning
                 setGyroSensitivityX(preferences.getFloat("gyro_x_sensitivity", 1.0f));
                 setGyroSensitivityY(preferences.getFloat("gyro_y_sensitivity", 1.0f));
                 setSmoothingFactor (preferences.getFloat("gyro_smoothing", 0.9f));
@@ -647,11 +563,9 @@ public class WinHandler {
                                 ? profile.getGamepadState()
                                 : currentController.state;
 
-                        // cache for SHM pokes when virtual
                         if (useVirtual && state != null) {
                             lastVirtualState = state;
                             hasVirtualState  = true;
-                            // also update gyro arming from the virtual state
                             updateVirtualActivator(state);
                         }
 
@@ -671,7 +585,6 @@ public class WinHandler {
 
                         state.writeTo(sendData);
 
-                        // restore
                         state.thumbLX = oLX; state.thumbLY = oLY;
                         state.thumbRX = oRX; state.thumbRY = oRY;
                     }
@@ -721,11 +634,9 @@ public class WinHandler {
                     GamepadState state = useVirtual ? profile.getGamepadState()
                             : currentController.state;
 
-                    // cache for SHM pokes when virtual
                     if (useVirtual && state != null) {
                         lastVirtualState = state;
                         hasVirtualState  = true;
-                        // also update gyro arming from the virtual state
                         updateVirtualActivator(state);
                     }
 
@@ -745,7 +656,6 @@ public class WinHandler {
 
                     state.writeTo(sendData);
 
-                    // restore original values
                     state.thumbLX = oLX; state.thumbLY = oLY;
                     state.thumbRX = oRX; state.thumbRY = oRY;
                 }
@@ -762,26 +672,21 @@ public class WinHandler {
         Log.d(TAG, "XInput Disabled set to: " + xinputDisabled);
     }
 
-    // ========================== Rumble ======================================
 
     private void startRumblePoller() {
         rumblePollerThread = new Thread(() -> {
             long lastTick = 0;
             while (running) {
-                // Rumble
                 pollSlotRumble(0, gamepadBuffer, currentController);
                 for (int i = 0; i < extraGamepadBuffers.length; i++) {
                     pollSlotRumble(i + 1, extraGamepadBuffers[i], extraControllers[i]);
                 }
 
-                // Turbo tick
                 if (anyTurboEnabled) {
-                    // run at ~120 Hz check
                     long now = android.os.SystemClock.uptimeMillis();
                     if (now - lastTick >= TURBO_TICK_MS) {
                         lastTick = now;
                         if (maybeFlipTurboPhase()) {
-                            // Re-write SHM for all slots and send UDP once for P1
                             republishForTurboPhase();
                         }
                     }
@@ -853,7 +758,6 @@ public class WinHandler {
         }
     }
 
-    // ========================== SHM writing =================================
 
     private void writeStateToMappedBuffer(GamepadState src,
                                           MappedByteBuffer buffer,
@@ -863,7 +767,6 @@ public class WinHandler {
 
         buffer.clear();
 
-        // SHM writer: compute final LX/LY/RX/RY based on target
         float lx = src.thumbLX, ly = src.thumbLY;
         float rx = src.thumbRX, ry = src.thumbRY;
 
@@ -882,7 +785,6 @@ public class WinHandler {
         buffer.putShort((short) (rx * 32767));
         buffer.putShort((short) (ry * 32767));
 
-        // Triggers (curved)
         float rawL = Math.max(0f, Math.min(1f, src.triggerL));
         float rawR = Math.max(0f, Math.min(1f, src.triggerR));
 
@@ -903,7 +805,6 @@ public class WinHandler {
         sdlButtons[13] = src.dpad[3]       ? (byte)1 : 0;  // Left
         sdlButtons[14] = src.dpad[1]       ? (byte)1 : 0;  // Right
 
-        // apply turbo
         applyTurboMask(slotIndex, sdlButtons);
 
         // Note trigger gating uses the phase:
@@ -911,7 +812,6 @@ public class WinHandler {
             rawL = 0f; rawR = 0f;
         }
 
-        // Curve & write triggers after potential gating
         float lCurve = (float) Math.sqrt(rawL);
         float rCurve = (float) Math.sqrt(rawR);
         int lAxis = Math.round(lCurve * 65_534f) - 32_767;
@@ -932,7 +832,6 @@ public class WinHandler {
         updateVirtualActivator(state); // keep gyroActive in sync with virtual presses
     }
 
-    // ========================== Controller mapping ==========================
 
     public void refreshControllerMappings() {
         Log.d(TAG, "Refreshing controller assignments from settings...");
@@ -942,7 +841,6 @@ public class WinHandler {
 
         controllerManager.scanForDevices();
 
-        // P1
         if (virtualExclusiveP1 && isVirtualActive()) {
             currentController = null; // ensure no physical P1 is kept
         } else {
@@ -957,7 +855,6 @@ public class WinHandler {
             }
         }
 
-        // P2..P4
         for (int i = 0; i < extraControllers.length; i++) {
             InputDevice dev = controllerManager.getAssignedDeviceForSlot(i + 1);
             if (dev != null) {
@@ -987,7 +884,6 @@ public class WinHandler {
         ignoredDeviceIds.clear();
     }
 
-    // ========================== Exec / process mgmt =========================
 
     private boolean sendPacket(int port) {
         try {
@@ -1150,7 +1046,6 @@ public class WinHandler {
         });
     }
 
-    // ========================== Misc getters/setters ========================
 
     public OnGetProcessInfoListener getOnGetProcessInfoListener() { return onGetProcessInfoListener; }
     public void setOnGetProcessInfoListener(OnGetProcessInfoListener l) {
@@ -1173,7 +1068,6 @@ public class WinHandler {
         loadTurboPrefsForAllSlots();
     }
 
-    // ========================== Helpers =====================================
 
     private static boolean isSystemNavKey(int code) {
         switch (code) {
@@ -1194,12 +1088,10 @@ public class WinHandler {
     }
 
     private boolean isLeftTriggerPressed() {
-        // Physical P1
         if (currentController != null && currentController.state != null) {
             return currentController.state.triggerL > 0.5f;
         }
 
-        // Virtual P1
         ControlsProfile profile = activity.getInputControlsView().getProfile();
         if (profile != null && profile.isVirtualGamepad()) {
             GamepadState s = profile.getGamepadState();
@@ -1297,7 +1189,6 @@ public class WinHandler {
     }
 
     private void republishForTurboPhase() {
-        // P1 => SHM + UDP
         if (gamepadBuffer != null) {
             final ControlsProfile profile = activity.getInputControlsView().getProfile();
             boolean useVirtual = profile != null && profile.isVirtualGamepad();
@@ -1311,14 +1202,12 @@ public class WinHandler {
             }
         }
 
-        // P2..P4
         for (int i = 0; i < extraGamepadBuffers.length; i++) {
             if (extraGamepadBuffers[i] != null && extraControllers[i] != null) {
                 writeStateToMappedBuffer(extraControllers[i].state, extraGamepadBuffers[i], false, i + 1);
             }
         }
 
-        // UDP for connected clients (P1)
         sendGamepadState();
     }
 

@@ -68,8 +68,9 @@ import com.winlator.cmod.widget.EnvVarsView;
 import com.winlator.cmod.widget.ImagePickerView;
 import com.winlator.cmod.winhandler.WinHandler;
 import com.winlator.cmod.xenvironment.ImageFs;
-import com.winlator.cmod.xserver.XKeycode;
+import dev.kryvanta.virexon.VirexonAutoPreset;
 import dev.kryvanta.virexon.VirexonDefaults;
+import dev.kryvanta.virexon.VirexonHardwareProbe;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -105,17 +106,6 @@ public class ContainerDetailFragment extends Fragment {
         this.containerId = containerId;
     }
 
-//    private static final String[] SDL2_ENV_VARS = {
-//            "SDL_JOYSTICK_WGI=0",
-//            "SDL_XINPUT_ENABLED=1",
-//            "SDL_JOYSTICK_RAWINPUT=0",
-//            "SDL_JOYSTICK_HIDAPI=1",
-//            "SDL_DIRECTINPUT_ENABLED=0",
-//            "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1",
-//            "SDL_HINT_FORCE_RAISEWINDOW=0",
-//            "SDL_ALLOW_TOPMOST=0",
-//            "SDL_MOUSE_FOCUS_CLICKTHROUGH=1"
-//    };
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -130,16 +120,13 @@ public class ContainerDetailFragment extends Fragment {
     }
 
     private static void applyFieldSetLabelStyle(TextView textView, boolean isDarkMode) {
-//        Context context = textView.getContext();
 
         if (isDarkMode) {
-            // Apply dark mode-specific attributes
-            textView.setTextColor(Color.parseColor("#cccccc")); // Set text color to #cccccc
-            textView.setBackgroundResource(R.color.window_background_color_dark); // Set dark background color
+            textView.setTextColor(Color.parseColor("#cccccc"));
+            textView.setBackgroundResource(R.color.window_background_color_dark);
         } else {
-            // Apply light mode-specific attributes (original FieldSetLabel)
-            textView.setTextColor(Color.parseColor("#bdbdbd")); // Set text color to #bdbdbd
-            textView.setBackgroundResource(R.color.window_background_color); // Set light background color
+            textView.setTextColor(Color.parseColor("#bdbdbd"));
+            textView.setBackgroundResource(R.color.window_background_color);
         }
     }
 
@@ -147,7 +134,6 @@ public class ContainerDetailFragment extends Fragment {
     private void applyDynamicStyles(View view, boolean isDarkMode) {
 
 
-        // Update Spinners
         Spinner sScreenSize = view.findViewById(R.id.SScreenSize);
         sScreenSize.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
@@ -175,15 +161,12 @@ public class ContainerDetailFragment extends Fragment {
         Spinner sMIDISoundFont = view.findViewById(R.id.SMIDISoundFont);
         sMIDISoundFont.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
-        // Update Wine Configuration Tab Spinner styles
-        // Desktop
         Spinner sDesktopTheme = view.findViewById(R.id.SDesktopTheme);
         sDesktopTheme.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
         Spinner sDesktopBackgroundType = view.findViewById(R.id.SDesktopBackgroundType);
         sDesktopBackgroundType.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
-        // Registry Keys
         Spinner sRenderer = view.findViewById(R.id.SRenderer);
         sRenderer.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
@@ -205,12 +188,6 @@ public class ContainerDetailFragment extends Fragment {
         Spinner sMouseWarpOverride = view.findViewById(R.id.SMouseWarpOverride);
         sMouseWarpOverride.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
-        // Win Components
-        // Handled in createWinComponentsTab
-
-        // Update Advanced Tab Spinner styles
-//        Spinner SDInputType = view.findViewById(R.id.SDInputType);
-//        SDInputType.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
         Spinner sBox64Preset = view.findViewById(R.id.SBox64Preset);
         sBox64Preset.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
@@ -279,32 +256,27 @@ public class ContainerDetailFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         ((AppCompatActivity)getActivity()).getSupportActionBar().setTitle(isEditMode() ? R.string.edit_container : R.string.new_container);
 
-        // Find TextViews by ID and apply dynamic styles
         TextView desktopLabel = view.findViewById(R.id.TVDesktop);
-        applyFieldSetLabelStyle(desktopLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(desktopLabel, isDarkMode);
 
         TextView registryKeysLabel = view.findViewById(R.id.TVRegistryKeys);
-        applyFieldSetLabelStyle(registryKeysLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(registryKeysLabel, isDarkMode);
 
-        // Win Components TextViews
         TextView directXLabel = view.findViewById(R.id.TVDirectX);
-        applyFieldSetLabelStyle(directXLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(directXLabel, isDarkMode);
 
         TextView generalLabel = view.findViewById(R.id.TVGeneral);
-        applyFieldSetLabelStyle(generalLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(generalLabel, isDarkMode);
 
-        // Advanced Tab TextViews
         TextView box86box64Label = view.findViewById(R.id.TVBox86Box64);
-        applyFieldSetLabelStyle(box86box64Label, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(box86box64Label, isDarkMode);
         
         TextView fexCoreLabel = view.findViewById(R.id.TVFEXCore);
         applyFieldSetLabelStyle(fexCoreLabel, isDarkMode);
 
         TextView systemLabel = view.findViewById(R.id.TVSystem);
-        applyFieldSetLabelStyle(systemLabel, isDarkMode);  // Apply the dark or light mode styles
+        applyFieldSetLabelStyle(systemLabel, isDarkMode);
 
-//        TextView gameControllerLabel = view.findViewById(R.id.TVGameController);
-//        applyFieldSetLabelStyle(gameControllerLabel, isDarkMode);  // Apply the dark or light mode styles
 
     }
 
@@ -320,20 +292,15 @@ public class ContainerDetailFragment extends Fragment {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         final View view = inflater.inflate(R.layout.container_detail_fragment, root, false);
 
-        // Determine if dark mode is enabled
-        isDarkMode = preferences.getBoolean("dark_mode", true); // Adjust this based on how you store theme info
+        isDarkMode = preferences.getBoolean("dark_mode", true);
 
-        // Apply dynamic styles
         applyDynamicStyles(view, isDarkMode);
 
-        // Apply dynamic styles recursively
-//        applyDynamicStylesRecursively(view, isDarkMode);
 
         manager = new ContainerManager(context);
         container = containerId > 0 ? manager.getContainerById(containerId) : null;
         contentsManager = new ContentsManager(context);
         contentsManager.syncContents();
-
 
 
         boolean isLegacyModeEnabled = preferences.getBoolean("legacy_mode_enabled", false);
@@ -344,12 +311,9 @@ public class ContainerDetailFragment extends Fragment {
         final Spinner sWineVersion = view.findViewById(R.id.SWineVersion);
 
 
-
-        // Ensure the Wine version layout is visible
         final LinearLayout llWineVersion = view.findViewById(R.id.LLWineVersion);
         llWineVersion.setVisibility(View.VISIBLE);
 
-        // Set container name and graphics driver version based on mode
         if (isEditMode()) {
             etName.setText(container.getName());
         } else {
@@ -382,7 +346,6 @@ public class ContainerDetailFragment extends Fragment {
         view.findViewById(R.id.BTHelpDXWrapper).setOnClickListener((v) -> AppUtils.showHelpBox(context, v, R.string.dxwrapper_help_content));
 
 
-
         Spinner sAudioDriver = view.findViewById(R.id.SAudioDriver);
         AppUtils.setSpinnerSelectionFromIdentifier(sAudioDriver, isEditMode() ? container.getAudioDriver() : Container.DEFAULT_AUDIO_DRIVER);
 
@@ -399,69 +362,10 @@ public class ContainerDetailFragment extends Fragment {
         final CheckBox cbFullscreenStretched = view.findViewById(R.id.CBFullscreenStretched);
         cbFullscreenStretched.setChecked(isEditMode() && container.isFullscreenStretched());
 
-        // Existing declarations of UI components and variables
-//        final Runnable showInputWarning = () -> ContentDialog.alert(context, R.string.enable_xinput_and_dinput_same_time, null);
-//        final CheckBox cbEnableXInput = view.findViewById(R.id.CBEnableXInput);
-//        final CheckBox cbEnableDInput = view.findViewById(R.id.CBEnableDInput);
-//        final View llDInputType = view.findViewById(R.id.LLDinputMapperType);
-//        final View btHelpXInput = view.findViewById(R.id.BTXInputHelp);
-//        final View btHelpDInput = view.findViewById(R.id.BTDInputHelp);
-//        final Spinner SDInputType = view.findViewById(R.id.SDInputType);
-
-//        // Check if we are in edit mode to set input type accordingly
-//        int inputType = isEditMode() ? container.getInputType() : WinHandler.DEFAULT_INPUT_TYPE;
-//
-//        // Initialize the TextView for the legacy mode message
-//        TextView tvLegacyInputMessage = view.findViewById(R.id.TVLegacyInputMessage);
-//
-//        if (!isLegacyModeEnabled) {
-//
-//            // Set visibility of legacy mode message
-//            tvLegacyInputMessage.setVisibility(View.GONE); // Hide message when not in legacy mode
-//
-//            // New logic for enabling XInput and DInput
-//            cbEnableXInput.setChecked((inputType & WinHandler.FLAG_INPUT_TYPE_XINPUT) == WinHandler.FLAG_INPUT_TYPE_XINPUT);
-//            cbEnableDInput.setChecked((inputType & WinHandler.FLAG_INPUT_TYPE_DINPUT) == WinHandler.FLAG_INPUT_TYPE_DINPUT);
-//
-//            cbEnableDInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
-//                llDInputType.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-//                if (isChecked && cbEnableXInput.isChecked())
-//                    showInputWarning.run();
-//            });
-//
-//            cbEnableXInput.setOnCheckedChangeListener((buttonView, isChecked) -> {
-//                if (isChecked && cbEnableDInput.isChecked())
-//                    showInputWarning.run();
-//            });
-//
-//            SDInputType.setSelection(((inputType & WinHandler.FLAG_DINPUT_MAPPER_STANDARD) == WinHandler.FLAG_DINPUT_MAPPER_STANDARD) ? 0 : 1);
-//            llDInputType.setVisibility(cbEnableDInput.isChecked() ? View.VISIBLE : View.GONE);
-//
-//            btHelpXInput.setOnClickListener(v -> AppUtils.showHelpBox(context, v, R.string.help_xinput));
-//            btHelpDInput.setOnClickListener(v -> AppUtils.showHelpBox(context, v, R.string.help_dinput));
-//        } else {
-//            // Legacy mode handling: disable or hide input-related UI elements
-//            cbEnableXInput.setVisibility(View.GONE);
-//            cbEnableDInput.setVisibility(View.GONE);
-//            llDInputType.setVisibility(View.GONE);
-//            btHelpXInput.setVisibility(View.GONE);
-//            btHelpDInput.setVisibility(View.GONE);
-//            SDInputType.setVisibility(View.GONE);
-//
-//            // Show the legacy input mode message
-//            tvLegacyInputMessage.setVisibility(View.VISIBLE);
-//
-//            // Set inputType to default or legacy-compatible setting
-//            inputType = WinHandler.DEFAULT_INPUT_TYPE;
-//        }
-//
-//        final CheckBox cbSdl2Toggle = view.findViewById(R.id.CBSdl2Toggle);
-//        cbSdl2Toggle.setChecked(isEditMode() && container.getEnvVars().contains("SDL_XINPUT_ENABLED=1"));
 
         final Runnable showGStreamerWorkaroundWarning = () -> ContentDialog.alert(context, R.string.enable_gstreamer_workaround_alert, null);
 
         final CheckBox cbGStreamerWorkaroundToggle = view.findViewById(R.id.CBGStreamerWorkaroundToggle);
-        // In ContainerDetailFragment.java
         cbGStreamerWorkaroundToggle.setChecked(isEditMode() && container.isGstreamerWorkaround());
 
         cbGStreamerWorkaroundToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -489,8 +393,6 @@ public class ContainerDetailFragment extends Fragment {
         final CheckBox cbWoW64Mode = view.findViewById(R.id.CBWoW64Mode);
         cbWoW64Mode.setChecked(!isEditMode() || container.isWoW64Mode());
 
-//        final CheckBox cbRelativeMouseMovement = view.findViewById(R.id.CBRelativeMouseMovement);
-//        cbRelativeMouseMovement.setChecked(isEditMode() && container.isRelativeMouseMovement());
 
         final Spinner sStartupSelection = view.findViewById(R.id.SStartupSelection);
         byte previousStartupSelection = isEditMode() ? container.getStartupSelection() : -1;
@@ -519,30 +421,30 @@ public class ContainerDetailFragment extends Fragment {
         RCManager.loadRCFileSpinner(rcManager, container == null ? 0 : container.getRCFileId(), sRCFile, id -> rcfileIds[0] = id);
 
         final CPUListView cpuListView = view.findViewById(R.id.CPUListView);
-//        final CPUListView cpuListViewWoW64 = view.findViewById(R.id.CPUListViewWoW64);
 
         cpuListView.setCheckedCPUList(isEditMode() ? container.getCPUList(true) : Container.getFallbackCPUList());
-//        cpuListViewWoW64.setCheckedCPUList(isEditMode() ? container.getCPUListWoW64(true) : Container.getFallbackCPUListWoW64());
 
-        final Spinner sPrimaryController = view.findViewById(R.id.SPrimaryController);
-        sPrimaryController.setSelection(isEditMode() ? container.getPrimaryController() : 1);
-        setControllerMapping(view.findViewById(R.id.SButtonA), Container.XrControllerMapping.BUTTON_A, XKeycode.KEY_A.ordinal());
-        setControllerMapping(view.findViewById(R.id.SButtonB), Container.XrControllerMapping.BUTTON_B, XKeycode.KEY_B.ordinal());
-        setControllerMapping(view.findViewById(R.id.SButtonX), Container.XrControllerMapping.BUTTON_X, XKeycode.KEY_X.ordinal());
-        setControllerMapping(view.findViewById(R.id.SButtonY), Container.XrControllerMapping.BUTTON_Y, XKeycode.KEY_Y.ordinal());
-        setControllerMapping(view.findViewById(R.id.SButtonGrip), Container.XrControllerMapping.BUTTON_GRIP, XKeycode.KEY_SPACE.ordinal());
-        setControllerMapping(view.findViewById(R.id.SButtonTrigger), Container.XrControllerMapping.BUTTON_TRIGGER, XKeycode.KEY_ENTER.ordinal());
-        setControllerMapping(view.findViewById(R.id.SThumbstickUp), Container.XrControllerMapping.THUMBSTICK_UP, XKeycode.KEY_UP.ordinal());
-        setControllerMapping(view.findViewById(R.id.SThumbstickDown), Container.XrControllerMapping.THUMBSTICK_DOWN, XKeycode.KEY_DOWN.ordinal());
-        setControllerMapping(view.findViewById(R.id.SThumbstickLeft), Container.XrControllerMapping.THUMBSTICK_LEFT, XKeycode.KEY_LEFT.ordinal());
-        setControllerMapping(view.findViewById(R.id.SThumbstickRight), Container.XrControllerMapping.THUMBSTICK_RIGHT, XKeycode.KEY_RIGHT.ordinal());
+        setupAutoPresetCard(
+                view,
+                context,
+                sGraphicsDriver,
+                vGraphicsDriverConfig,
+                sDXWrapper,
+                vDXWrapperConfig,
+                cbShowFPS,
+                sBox64Preset,
+                sFEXCoreTSOPreset,
+                sFEXCoreMultiBlock,
+                sFEXCoreX87ReducedPrecision,
+                cpuListView
+        );
 
         createWineConfigurationTab(view);
         final EnvVarsView envVarsView = createEnvVarsTab(view);
         createWinComponentsTab(view, isEditMode() ? container.getWinComponents() : Container.DEFAULT_WINCOMPONENTS);
         createDrivesTab(view);
 
-        AppUtils.setupTabLayout(view, R.id.TabLayout, R.id.LLTabWineConfiguration, R.id.LLTabWinComponents, R.id.LLTabEnvVars, R.id.LLTabDrives, R.id.LLTabAdvanced, R.id.LLTabXR);
+        AppUtils.setupTabLayout(view, R.id.TabLayout, R.id.LLTabWineConfiguration, R.id.LLTabWinComponents, R.id.LLTabEnvVars, R.id.LLTabDrives, R.id.LLTabAdvanced);
 
         TabLayout tabLayout = view.findViewById(R.id.TabLayout);
 
@@ -552,10 +454,8 @@ public class ContainerDetailFragment extends Fragment {
             tabLayout.setBackgroundResource(R.drawable.tab_layout_background);
         }
 
-        // Set up confirm button
         view.findViewById(R.id.BTConfirm).setOnClickListener((v) -> {
             try {
-                // Capture and set container properties based on UI inputs
                 String name = etName.getText().toString();
                 String screenSize = getScreenSize(view);
                 String envVars = envVarsView.getEnvVars();
@@ -572,54 +472,24 @@ public class ContainerDetailFragment extends Fragment {
                 boolean fullscreenStretched = cbFullscreenStretched.isChecked();
 
                 String cpuList = cpuListView.getCheckedCPUListAsString();
-//                String cpuListWoW64 = cpuListViewWoW64.getCheckedCPUListAsString();
                 boolean wow64Mode = cbWoW64Mode.isChecked();
-//                boolean isRelativeMouseMovement = cbRelativeMouseMovement.isChecked();
                 byte startupSelection = (byte) sStartupSelection.getSelectedItemPosition();
                 String box64Version = sBox64Version.getSelectedItem().toString();
                 String box64Preset = Box86_64PresetManager.getSpinnerSelectedId(sBox64Preset);
                 String desktopTheme = getDesktopTheme(view);
                 int rcfileId = rcfileIds[0];
                 String fexcoreVersion = sFEXCoreVersion.getSelectedItem().toString();
-                // Capture missing properties
                 String midiSoundFont = sMIDISoundFont.getSelectedItemPosition() == 0 ? "" : sMIDISoundFont.getSelectedItem().toString();
                 String lc_all = etLC_ALL.getText().toString();
-                int primaryController = sPrimaryController.getSelectedItemPosition();
-                String controllerMapping = getControllerMapping(view);
 
-                // Define final input type
-//                int finalInputType = 0;
-//                finalInputType |= cbEnableXInput.isChecked() ? WinHandler.FLAG_INPUT_TYPE_XINPUT : 0;
-//                finalInputType |= cbEnableDInput.isChecked() ? WinHandler.FLAG_INPUT_TYPE_DINPUT : 0;
-//                finalInputType |= SDInputType.getSelectedItemPosition() == 0 ? WinHandler.FLAG_DINPUT_MAPPER_STANDARD : WinHandler.FLAG_DINPUT_MAPPER_XINPUT;
-//
-//                // Handle SDL2 environment variables based on the toggle state
-//                if (cbSdl2Toggle.isChecked()) {
-//                    // Add SDL2 environment variables if the toggle is enabled
-//                    for (String envVar : SDL2_ENV_VARS) {
-//                        if (!envVars.contains(envVar)) {
-//                            envVars += (envVars.isEmpty() ? "" : " ") + envVar;
-//                        }
-//                    }
-//                } else {
-//                    // Remove SDL2 environment variables if the toggle is disabled
-//                    for (String envVar : SDL2_ENV_VARS) {
-//                        envVars = envVars.replace(envVar, "").replaceAll("\\s{2,}", " ").trim();
-//                    }
-//                }
-
-                // Handle GStreamer Workaround environment variables based on the toggle state
                 boolean gstreamerWorkaround = cbGStreamerWorkaroundToggle.isChecked();
 
 
-
                 if (isEditMode()) {
-                    // Update existing container properties
                     container.setName(name);
                     container.setScreenSize(screenSize);
                     container.setEnvVars(envVars);
                     container.setCPUList(cpuList);
-//                    container.setCPUListWoW64(cpuListWoW64);
                     container.setGraphicsDriver(graphicsDriver);
                     container.setGraphicsDriverConfig(graphicsDriverConfig);
                     container.setDXWrapper(dxwrapper);
@@ -631,9 +501,7 @@ public class ContainerDetailFragment extends Fragment {
                     container.setDrives(drives);
                     container.setShowFPS(showFPS);
                     container.setFullscreenStretched(fullscreenStretched);
-//                    container.setInputType(finalInputType);
                     container.setWoW64Mode(wow64Mode);
-//                    container.setRelativeMouseMovement(isRelativeMouseMovement);
                     container.setStartupSelection(startupSelection);
                     container.setBox64Version(box64Version);
                     container.setBox64Preset(box64Preset);
@@ -642,21 +510,17 @@ public class ContainerDetailFragment extends Fragment {
                     container.setRcfileId(rcfileId);
                     container.setMidiSoundFont(midiSoundFont);
                     container.setLC_ALL(lc_all);
-                    container.setPrimaryController(primaryController);
-                    container.setControllerMapping(controllerMapping);
                     container.setGstreamerWorkaround(gstreamerWorkaround);
                     container.saveData();
                     saveWineRegistryKeys(view);
                     FEXCoreManager.saveFEXCoreSpinners(container, sFEXCoreTSOPreset, sFEXCoreMultiBlock, sFEXCoreX87ReducedPrecision);
                     getActivity().onBackPressed();
                 } else {
-                    // Create new container with specified properties
                     JSONObject data = new JSONObject();
                     data.put("name", name);
                     data.put("screenSize", screenSize);
                     data.put("envVars", envVars);
                     data.put("cpuList", cpuList);
-//                    data.put("cpuListWoW64", cpuListWoW64);
                     data.put("graphicsDriver", graphicsDriver);
                     data.put("graphicsDriverConfig", graphicsDriverConfig);
                     data.put("dxwrapper", dxwrapper);
@@ -667,9 +531,7 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("wincomponents", wincomponents);
                     data.put("drives", drives);
                     data.put("showFPS", showFPS);
-//                    data.put("relativeMouseMovement", isRelativeMouseMovement);
                     data.put("fullscreenStretched", fullscreenStretched);
-//                    data.put("inputType", finalInputType);
                     data.put("wow64Mode", wow64Mode);
                     data.put("startupSelection", startupSelection);
                     data.put("box64Version", box64Version);
@@ -680,13 +542,10 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("wineVersion", sWineVersion.getSelectedItem().toString());
                     data.put("midiSoundFont", midiSoundFont);
                     data.put("lc_all", lc_all);
-                    data.put("primaryController", primaryController);
-                    data.put("controllerMapping", controllerMapping);
                     data.put("gstreamerWorkaround", gstreamerWorkaround);
 
                     preloaderDialog.show(R.string.creating_container);
 
-                    // Initialize ImageFs
                     File imageFsRoot = new File(context.getFilesDir(), "imagefs");
                     imageFs = ImageFs.find(imageFsRoot);
 
@@ -886,17 +745,14 @@ public class ContainerDetailFragment extends Fragment {
         }
     }
 
-    // New method: Adds support for the GraphicsDriverConfigDialog
     public void loadGraphicsDriverSpinner(final Spinner sGraphicsDriver, final Spinner sDXWrapper, final View vGraphicsDriverConfig, String selectedGraphicsDriver, String selectedDXWrapper) {
         final Context context = sGraphicsDriver.getContext();
 
-        // Update the spinner with the available graphics driver options
         updateGraphicsDriverSpinner(context, sGraphicsDriver);
 
         Runnable update = () -> {
             String graphicsDriver = StringUtils.parseIdentifier(sGraphicsDriver.getSelectedItem());
 
-            // Update the DXWrapper spinner
             ArrayList<String> items = new ArrayList<>();
             for (String value : context.getResources().getStringArray(R.array.dxwrapper_entries)) {
                 items.add(value);
@@ -920,7 +776,6 @@ public class ContainerDetailFragment extends Fragment {
             public void onNothingSelected(AdapterView<?> parent) {}
         });
 
-        // Set the spinner's initial selection
         AppUtils.setSpinnerSelectionFromIdentifier(sGraphicsDriver, selectedGraphicsDriver);
         update.run();
     }
@@ -984,7 +839,6 @@ public class ContainerDetailFragment extends Fragment {
             spinner.setSelection(Integer.parseInt(wincomponent[1]), false);
             spinner.setTag(wincomponent[0]);
 
-            // Set the background color of the spinners dynamically based on the current theme
             spinner.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark: R.drawable.content_dialog_background);
 
             parent.addView(itemView);
@@ -1007,13 +861,11 @@ public class ContainerDetailFragment extends Fragment {
             spinner.setSelection(Integer.parseInt(wincomponent[1]), false);
             spinner.setTag(wincomponent[0]);
 
-            // Set the background color of the spinners dynamically based on the current theme
             spinner.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
             parent.addView(itemView);
         }
 
-        // Notify that the views are ready
         dialog.onWinComponentsViewsAdded(isDarkMode);
     }
 
@@ -1021,8 +873,7 @@ public class ContainerDetailFragment extends Fragment {
         final Context context = view.getContext();
         final EnvVarsView envVarsView = view.findViewById(R.id.EnvVarsView);
 
-        // Apply dark mode setting to the existing instance
-        envVarsView.setDarkMode(isDarkMode); // New setter method
+        envVarsView.setDarkMode(isDarkMode);
 
         envVarsView.setEnvVars(new EnvVars(isEditMode() ? container.getEnvVars() : Container.DEFAULT_ENV_VARS));
         view.findViewById(R.id.BTAddEnvVar).setOnClickListener((v) -> (new AddEnvVarDialog(context, envVarsView)).show());
@@ -1059,16 +910,13 @@ public class ContainerDetailFragment extends Fragment {
             spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, driveLetters));
             AppUtils.setSpinnerSelectionFromValue(spinner, drive[0]+":");
 
-            // Apply dark theme to the spinner popup background
             spinner.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
             final EditText editText = itemView.findViewById(R.id.EditText);
             editText.setText(drive[1]);
 
-            // Apply dark theme to EditText if necessary
             applyDarkThemeToEditText(editText);
 
-            // Apply dark theme to the search button if necessary
             View btSearch = itemView.findViewById(R.id.BTSearch);
             applyDarkThemeToButton(btSearch);
 
@@ -1088,7 +936,6 @@ public class ContainerDetailFragment extends Fragment {
             });
             parent.addView(itemView);
 
-            // Hide empty text view if there are items
             emptyTextView.setVisibility(View.GONE);
         };
         for (String[] drive : Container.drivesIterator(drives)) addItem.call(drive);
@@ -1102,20 +949,18 @@ public class ContainerDetailFragment extends Fragment {
         if (drives.isEmpty()) emptyTextView.setVisibility(View.VISIBLE);
     }
 
-    // Helper method to apply dark theme to EditText
     private static void applyDarkThemeToEditText(EditText editText) {
         if (isDarkMode) {
-            editText.setTextColor(Color.WHITE); // Set text color to white for dark theme
-            editText.setHintTextColor(Color.GRAY); // Set hint color to gray
+            editText.setTextColor(Color.WHITE);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text_dark); // Custom dark background drawable
         } else {
-            editText.setTextColor(Color.BLACK); // Default text color
-            editText.setHintTextColor(Color.GRAY); // Default hint color
+            editText.setTextColor(Color.BLACK);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text); // Custom light background drawable
         }
     }
 
-    // Helper method to apply dark theme to buttons or other clickable views
     private void applyDarkThemeToButton(View button) {
 
     }
@@ -1123,7 +968,6 @@ public class ContainerDetailFragment extends Fragment {
     private void loadWineVersionSpinner(final View view, Spinner sWineVersion, Spinner sBox64Version) {
         final Context context = getContext();
         sWineVersion.setEnabled(!isEditMode());
-//
         sWineVersion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View v, int position, long id) {
@@ -1189,47 +1033,85 @@ public class ContainerDetailFragment extends Fragment {
         }
     }
 
-    public String getControllerMapping(View view) {
-        //The order has to be the same like Container.XrControllerMapping
-        int[] ids = {
-                R.id.SButtonA, R.id.SButtonB, R.id.SButtonX, R.id.SButtonY, R.id.SButtonGrip, R.id.SButtonTrigger,
-                R.id.SThumbstickUp, R.id.SThumbstickDown, R.id.SThumbstickLeft, R.id.SThumbstickRight
-        };
-        byte[] controllerMapping = new byte[ids.length];
-        for (int i = 0; i < ids.length; i++) {
-            int index =  ((Spinner)view.findViewById(ids[i])).getSelectedItemPosition();
-            byte value = XKeycode.values()[index].id;
-            controllerMapping[i] = value;
+    private void setupAutoPresetCard(
+            View rootView,
+            Context context,
+            Spinner sGraphicsDriver,
+            View vGraphicsDriverConfig,
+            Spinner sDXWrapper,
+            View vDXWrapperConfig,
+            CheckBox cbShowFPS,
+            Spinner sBox64Preset,
+            Spinner sFEXCoreTSOPreset,
+            Spinner sFEXCoreMultiBlock,
+            Spinner sFEXCoreX87ReducedPrecision,
+            CPUListView cpuListView
+    ) {
+        TextView tvHw = rootView.findViewById(R.id.TVAutoPresetHardware);
+        if (tvHw != null) {
+            VirexonHardwareProbe.HardwareSummary hw = VirexonHardwareProbe.read(context);
+            String label = String.format(
+                    Locale.US,
+                    "%s | %d cores | %s RAM | %s",
+                    hw.socLabel.isEmpty() ? hw.deviceModel : hw.socLabel,
+                    hw.cpuCores,
+                    VirexonHardwareProbe.formatGib(hw.totalRamBytes),
+                    hw.gpuStatus
+            );
+            tvHw.setText(label);
         }
-        return new String(controllerMapping);
+        bindPresetButton(rootView, R.id.BTAutoPresetRecommended, VirexonAutoPreset.Mode.RECOMMENDED, R.string.auto_preset_recommended,
+                context, sGraphicsDriver, vGraphicsDriverConfig, sDXWrapper, vDXWrapperConfig, cbShowFPS,
+                sBox64Preset, sFEXCoreTSOPreset, sFEXCoreMultiBlock, sFEXCoreX87ReducedPrecision, cpuListView);
+        bindPresetButton(rootView, R.id.BTAutoPresetGaming, VirexonAutoPreset.Mode.GAMING, R.string.auto_preset_gaming,
+                context, sGraphicsDriver, vGraphicsDriverConfig, sDXWrapper, vDXWrapperConfig, cbShowFPS,
+                sBox64Preset, sFEXCoreTSOPreset, sFEXCoreMultiBlock, sFEXCoreX87ReducedPrecision, cpuListView);
+        bindPresetButton(rootView, R.id.BTAutoPresetCompat, VirexonAutoPreset.Mode.COMPATIBILITY, R.string.auto_preset_compat,
+                context, sGraphicsDriver, vGraphicsDriverConfig, sDXWrapper, vDXWrapperConfig, cbShowFPS,
+                sBox64Preset, sFEXCoreTSOPreset, sFEXCoreMultiBlock, sFEXCoreX87ReducedPrecision, cpuListView);
     }
 
-    public void setControllerMapping(Spinner spinner, Container.XrControllerMapping mapping, int defaultValue) {
-        XKeycode[] values = XKeycode.values();
-        ArrayList<String> array = new ArrayList<>();
-        for (XKeycode value : values) {
-            array.add(value.name());
-        }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(spinner.getContext(), android.R.layout.simple_spinner_dropdown_item, array);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-
-        byte keycode = isEditMode() ? container.getControllerMapping(mapping) : (byte) defaultValue;
-        int index = 0;
-        for (int i = 0; i < values.length; i++) {
-            if (values[i].id == keycode) {
-                index = i;
-                break;
-            }
-        }
-        spinner.setSelection(isEditMode() && (index != 0) ? index : defaultValue);
+    private void bindPresetButton(
+            View rootView,
+            int buttonId,
+            VirexonAutoPreset.Mode mode,
+            int labelResId,
+            Context context,
+            Spinner sGraphicsDriver,
+            View vGraphicsDriverConfig,
+            Spinner sDXWrapper,
+            View vDXWrapperConfig,
+            CheckBox cbShowFPS,
+            Spinner sBox64Preset,
+            Spinner sFEXCoreTSOPreset,
+            Spinner sFEXCoreMultiBlock,
+            Spinner sFEXCoreX87ReducedPrecision,
+            CPUListView cpuListView
+    ) {
+        View btn = rootView.findViewById(buttonId);
+        if (btn == null) return;
+        btn.setOnClickListener(v -> {
+            VirexonAutoPreset.Spec spec = VirexonAutoPreset.build(context, mode);
+            loadScreenSizeSpinner(rootView, spec.screenSize);
+            AppUtils.setSpinnerSelectionFromIdentifier(sGraphicsDriver, spec.graphicsDriver);
+            vGraphicsDriverConfig.setTag(spec.graphicsDriverConfig);
+            AppUtils.setSpinnerSelectionFromIdentifier(sDXWrapper, spec.dxWrapper);
+            vDXWrapperConfig.setTag(spec.dxWrapperConfig);
+            sDXWrapper.post(() -> AppUtils.setSpinnerSelectionFromIdentifier(sDXWrapper, spec.dxWrapper));
+            cbShowFPS.setChecked(spec.showFps);
+            Box86_64PresetManager.loadSpinner("box64", sBox64Preset, spec.box64Preset);
+            AppUtils.setSpinnerSelectionFromValue(sFEXCoreTSOPreset, spec.fexTsoPreset);
+            AppUtils.setSpinnerSelectionFromValue(sFEXCoreMultiBlock, spec.fexMultiblock);
+            AppUtils.setSpinnerSelectionFromValue(sFEXCoreX87ReducedPrecision, spec.fexX87Preset);
+            cpuListView.setCheckedCPUList(spec.cpuList);
+            Toast.makeText(context, context.getString(R.string.auto_preset_applied, context.getString(labelResId)), Toast.LENGTH_SHORT).show();
+        });
     }
 
     public static void updateGraphicsDriverSpinner(Context context, Spinner spinner) {
         String[] originalItems = context.getResources().getStringArray(R.array.graphics_driver_entries);
         List<String> itemList = new ArrayList<>(Arrays.asList(originalItems));
         
-        // Set the adapter with the combined list
         spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, itemList));
     }
 

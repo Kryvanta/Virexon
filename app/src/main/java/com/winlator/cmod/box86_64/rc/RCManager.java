@@ -82,12 +82,10 @@ public class RCManager {
 
     private void copyAssetRCFilesIfNeeded() {
         File rcfilesDir = RCManager.getRCFilesDir(context);
-        // Ensure the directory exists
         if (!rcfilesDir.exists()) {
             rcfilesDir.mkdir();
         }
 
-        // Get the list of files in the rcfiles directory
         File[] existingFiles = rcfilesDir.listFiles();
         List<String> existingFileNames = new ArrayList<>();
         if (existingFiles != null) {
@@ -96,7 +94,6 @@ public class RCManager {
             }
         }
 
-        // Copy each file from the assets directory if it doesn't already exist in rcfiles
         String[] assetFiles;
         try {
             assetFiles = context.getAssets().list("box86_64/rcfiles");
@@ -215,7 +212,7 @@ public class RCManager {
 
     public File exportRCFile(RCFile rcfile) {
         File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File destination = new File(downloadsDir, "Winlator/rcfiles/" + rcfile.getName() + ".rcp");
+        File destination = new File(downloadsDir, "Virexon/rcfiles/" + rcfile.getName() + ".rcp");
         FileUtils.copy(RCFile.getRCFile(context, rcfile.id), destination);
         MediaScannerConnection.scanFile(context, new String[]{destination.getAbsolutePath()}, null, null);
         return destination.isFile() ? destination : null;

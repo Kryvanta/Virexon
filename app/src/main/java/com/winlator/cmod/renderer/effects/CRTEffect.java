@@ -4,28 +4,22 @@ import com.winlator.cmod.renderer.material.ScreenMaterial;
 import com.winlator.cmod.renderer.material.ShaderMaterial;
 
 public class CRTEffect extends Effect {
-    // Constructor for CRTEffect
     public CRTEffect() {
         super(); // Calls the constructor of the superclass Effect
     }
 
     @Override
     protected ShaderMaterial createMaterial() {
-        // Returns an instance of the inner class which extends ScreenMaterial and implements the CRT shader
         return new CRTEffectMaterial();
     }
 
-    // Inner class implementing the CRT shader material
     private class CRTEffectMaterial extends ScreenMaterial {
-        // Constructor for the inner class, calls the superclass constructor
         public CRTEffectMaterial() {
             super();
         }
 
         @Override
         protected String getFragmentShader() {
-            // Returns the GLSL fragment shader as a string.
-            // This shader applies the CRT effect using chromatic aberration and scanline effects.
 
             return String.join("\n", new CharSequence[]{
                     "precision highp float;",

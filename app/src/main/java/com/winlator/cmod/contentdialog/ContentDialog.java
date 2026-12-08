@@ -63,7 +63,6 @@ public class ContentDialog extends Dialog {
         SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
         isDarkMode = sharedPreferences.getBoolean("dark_mode", true);
 
-//        contentView.setBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark: R.drawable.content_dialog_background);
 
         if (isDarkMode) {
             this.getContext().setTheme(R.style.ContentDialog_Dark);
@@ -217,12 +216,12 @@ public class ContentDialog extends Dialog {
 
     private static void applyDarkThemeToEditText(EditText editText, boolean isDarkMode) {
         if (isDarkMode) {
-            editText.setTextColor(Color.WHITE); // Set text color to white for dark theme
-            editText.setHintTextColor(Color.GRAY); // Set hint color to gray
+            editText.setTextColor(Color.WHITE);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text_dark); // Custom dark background drawable
         } else {
-            editText.setTextColor(Color.BLACK); // Default text color
-            editText.setHintTextColor(Color.GRAY); // Default hint color
+            editText.setTextColor(Color.BLACK);
+            editText.setHintTextColor(Color.GRAY);
             editText.setBackgroundResource(R.drawable.edit_text); // Custom light background drawable
         }
     }
@@ -269,17 +268,13 @@ public class ContentDialog extends Dialog {
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
-        // If we are actively listening for controller input...
         if (onControllerInputListener != null && event.getAction() == KeyEvent.ACTION_DOWN) {
             InputDevice device = event.getDevice();
-            // And the event is from a real, physical game controller...
             if (device != null && !device.isVirtual() && ControllerManager.isGameController(device)) {
-                // ...then trigger our callback and consume the event so it doesn't do anything else.
                 onControllerInputListener.onControllerInput(device);
                 return true;
             }
         }
-        // Otherwise, process the key event normally (e.g., for keyboard input in an EditText).
         return super.dispatchKeyEvent(event);
     }
 
@@ -304,10 +299,8 @@ public class ContentDialog extends Dialog {
         checkBox.setVisibility(View.VISIBLE);
         checkBox.setChecked(false);
 
-        // Link the checkbox to the OK button's state
         checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
             confirmButton.setEnabled(!isChecked);
-            // Add this line to visually fade the button when disabled
             confirmButton.setAlpha(isChecked ? 0.5f : 1.0f);
         });
 

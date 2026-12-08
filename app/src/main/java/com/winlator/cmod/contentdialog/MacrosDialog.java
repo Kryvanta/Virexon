@@ -40,10 +40,9 @@ public final class MacrosDialog {
 
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
         List<Item> items = buildItems(slotIndex, prefs);
-        Adapter adapter = new Adapter(items, prefs, dark);   // ← pass dark
+        Adapter adapter = new Adapter(items, prefs, dark);
         rv.setAdapter(adapter);
 
-        // force the hint / switch text color:
         if (dark) {
             TextView hint = dialog.findViewById(R.id.TVHint);
             if (hint != null) hint.setTextColor(0xFFFFFFFF);
@@ -51,36 +50,29 @@ public final class MacrosDialog {
             if (sw instanceof TextView) ((TextView) sw).setTextColor(0xFFFFFFFF);
         }
 
-        // Orientation & metrics
         final boolean isLand =
                 activity.getResources().getConfiguration().orientation
                         == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         final android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         final int screenW = dm.widthPixels;
 
-        // --- Views --------------------------------------------------------------
-        // Local (inside macros layout) buttons
         Button btEnableAllLocal  = dialog.findViewById(R.id.BTEnableAllLocal);
         Button btDisableAllLocal = dialog.findViewById(R.id.BTDisableAllLocal);
 
-        // Bottom‑bar copies (in ContentDialog)
         Button btEnableAllBar  = dialog.findViewById(R.id.BTEnableAll);
         Button btDisableAllBar = dialog.findViewById(R.id.BTDisableAll);
         Button btCancel        = dialog.findViewById(R.id.BTCancel);
         Button btOk            = dialog.findViewById(R.id.BTConfirm);
 
-        // Recycler
         rv = dialog.findViewById(R.id.RVMacros);
         rv.setNestedScrollingEnabled(false);
         rv.setLayoutManager(new LinearLayoutManager(activity));
 
-        // Data / adapter
         prefs = PreferenceManager.getDefaultSharedPreferences(activity);
         items = buildItems(slotIndex, prefs);
         adapter = new Adapter(items, prefs, dark);
         rv.setAdapter(adapter);
 
-        // Include-triggers switch
         CompoundButton cb = dialog.findViewById(R.id.SWIncludeTriggers);
         String includeKey = prefKey(slotIndex, "IncludeTriggers");
         cb.setChecked(prefs.getBoolean(includeKey, false));
@@ -88,7 +80,6 @@ public final class MacrosDialog {
         cb.setOnCheckedChangeListener((buttonView, isChecked) ->
                 finalPrefs.edit().putBoolean(includeKey, isChecked).apply());
 
-        // Enable/Disable handlers (shared)
         List<Item> finalItems = items;
         Adapter finalAdapter = adapter;
         View.OnClickListener enableAll = v -> {
@@ -100,11 +91,9 @@ public final class MacrosDialog {
             finalAdapter.notifyDataSetChanged();
         };
 
-        // Wire local buttons
         if (btEnableAllLocal != null)  btEnableAllLocal.setOnClickListener(enableAll);
         if (btDisableAllLocal != null) btDisableAllLocal.setOnClickListener(disableAll);
 
-        // Wire bottom‑bar buttons
         if (btEnableAllBar != null)  btEnableAllBar.setOnClickListener(enableAll);
         if (btDisableAllBar != null) btDisableAllBar.setOnClickListener(disableAll);
 
@@ -115,11 +104,8 @@ public final class MacrosDialog {
         });
 
 
-
-        // --- Show before sizing -----------------------------------------------
         dialog.show();
 
-        // --- Window width cap ---------------------------------------------------
         int winCapDp  = isLand ? 680 : 560;
         int winCapPx  = Math.round(winCapDp * dm.density);
         int winTarget = Math.min((int) (screenW * 0.95f), winCapPx);
@@ -129,12 +115,10 @@ public final class MacrosDialog {
             w.setLayout(winTarget, android.view.WindowManager.LayoutParams.WRAP_CONTENT);
         }
 
-        // ---- Center the window and the inflated content ----
         if (w != null) {
             w.setGravity(android.view.Gravity.CENTER);   // center the dialog window itself
         }
 
-        // The container in content_dialog.xml that hosts macros_dialog_list
         android.view.View frame = dialog.findViewById(R.id.FrameLayout);
         if (frame != null && frame.getLayoutParams() instanceof android.widget.LinearLayout.LayoutParams) {
             android.widget.LinearLayout.LayoutParams flp =
@@ -144,7 +128,6 @@ public final class MacrosDialog {
             frame.setLayoutParams(flp);
         }
 
-        // The root of macros_dialog_list that was added into the FrameLayout
         android.view.View root = dialog.findViewById(R.id.MacrosRoot);
         if (root != null) {
             ViewGroup.LayoutParams lp = root.getLayoutParams();
@@ -163,8 +146,7 @@ public final class MacrosDialog {
             }
         }
 
-        // --- Column width (where list lives) ------------------------------------
-        int colCapDp  = isLand ? 560 : 300;        // tune: you said ~400–480 vs ~260–300
+        int colCapDp  = isLand ? 560 : 300;
         int colCapPx  = Math.round(colCapDp * dm.density);
         int colTarget = Math.min((int) (screenW * 0.90f), colCapPx);
 
@@ -175,7 +157,6 @@ public final class MacrosDialog {
             column.setLayoutParams(lp);
         }
 
-        // Center inside the ContentDialog frame
         frame = dialog.findViewById(R.id.FrameLayout);
         if (frame instanceof android.widget.LinearLayout) {
             android.widget.LinearLayout.LayoutParams flp =
@@ -192,12 +173,11 @@ public final class MacrosDialog {
             root.setLayoutParams(rlp);
         }
 
-        // --- Hybrid visibility & text sizes ------------------------------------
         // Local buttons shown in portrait, hidden in landscape.
         if (btEnableAllLocal != null)  btEnableAllLocal .setVisibility(isLand ? View.GONE  : View.VISIBLE);
         if (btDisableAllLocal != null) btDisableAllLocal.setVisibility(isLand ? View.GONE  : View.VISIBLE);
 
-        // Bottom‑bar buttons shown in landscape, hidden in portrait.
+        // Bottom-bar buttons shown in landscape, hidden in portrait.
         if (btEnableAllBar  != null) btEnableAllBar .setVisibility(isLand ? View.VISIBLE : View.GONE);
         if (btDisableAllBar != null) btDisableAllBar.setVisibility(isLand ? View.VISIBLE : View.GONE);
 
@@ -229,7 +209,6 @@ public final class MacrosDialog {
         if (btEnableAllLocal  != null) btEnableAllLocal .setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, localSp);
         if (btDisableAllLocal != null) btDisableAllLocal.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, localSp);
 
-        // Right‑align bottom‑bar row
         View llBar = dialog.findViewById(R.id.LLBottomBar);
         if (llBar instanceof ViewGroup) {
             ViewGroup row = (ViewGroup) ((ViewGroup) llBar).getChildAt(1); // second child is the row
@@ -241,7 +220,6 @@ public final class MacrosDialog {
     }
 
 
-    // Build list of logical buttons matching WinHandler mapping
     private static List<Item> buildItems(int slot, SharedPreferences prefs) {
         ArrayList<Item> list = new ArrayList<>();
         add(list, slot, prefs, "A",       R.string.button_a);
@@ -271,7 +249,6 @@ public final class MacrosDialog {
         return PREF_PREFIX + "p" + (slot + 1) + "_" + logical;
     }
 
-    // ---------------------------------------------------------------------------------------------
 
     private static final class Item {
         final int labelRes;

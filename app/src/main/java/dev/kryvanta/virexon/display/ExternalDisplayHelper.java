@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.Window;
 import android.view.WindowManager;
 
 import com.winlator.cmod.VirexonVmDisplayActivity;
@@ -257,5 +258,68 @@ public final class ExternalDisplayHelper {
         }
         boolean isPresentation = (flags & Display.FLAG_PRESENTATION) != 0;
         return isPresentation && !"Desktop".equals(name);
+    }
+
+    public static Display resolveWindowDisplay(Context context) {
+        if (context == null) return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Display d = context.getDisplay();
+                if (d != null) return d;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            WindowManager wm = context.getSystemService(WindowManager.class);
+            if (wm != null) return wm.getDefaultDisplay();
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    public static void applyOptimalDisplayMode(Window window, Display display) {
+        if (window == null || display == null) return;
+        try {
+            Display.Mode[] modes = display.getSupportedModes();
+            if (modes == null || modes.length == 0) return;
+
+            Display.Mode bestHighRefresh = null;
+            Display.Mode bestAny = null;
+            for (Display.Mode m : modes) {
+                if (m == null || m.getPhysicalWidth() <= 0 || m.getPhysicalHeight() <= 0) continue;
+                if (m.getRefreshRate() >= 58f) {
+                    if (bestHighRefresh == null || isBetterMode(m, bestHighRefresh)) {
+                        bestHighRefresh = m;
+                    }
+                }
+                if (bestAny == null || isBetterMode(m, bestAny)) {
+                    bestAny = m;
+                }
+            }
+            Display.Mode chosen = bestHighRefresh != null ? bestHighRefresh : bestAny;
+            if (chosen == null) return;
+
+            WindowManager.LayoutParams lp = window.getAttributes();
+            if (lp.preferredDisplayModeId != chosen.getModeId()) {
+                lp.preferredDisplayModeId = chosen.getModeId();
+                window.setAttributes(lp);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static boolean isBetterMode(Display.Mode candidate, Display.Mode current) {
+        int hzCmp = Float.compare(candidate.getRefreshRate(), current.getRefreshRate());
+        if (hzCmp != 0) {
+            return hzCmp > 0;
+        }
+        boolean candFhd = candidate.getPhysicalWidth() <= 1920 && candidate.getPhysicalHeight() <= 1080;
+        boolean currFhd = current.getPhysicalWidth() <= 1920 && current.getPhysicalHeight() <= 1080;
+        if (candFhd != currFhd) {
+            return candFhd;
+        }
+        long candPixels = (long) candidate.getPhysicalWidth() * candidate.getPhysicalHeight();
+        long currPixels = (long) current.getPhysicalWidth() * current.getPhysicalHeight();
+        return candFhd ? candPixels > currPixels : candPixels < currPixels;
     }
 }

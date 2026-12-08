@@ -51,7 +51,6 @@ public class Win32AppWorkarounds {
     }
 
 
-
     public void applyStartupWorkarounds(String className) {
         Log.d("Win32AppWorkarounds", "applyStartupWorkarounds called with className: " + className);
 
@@ -114,7 +113,6 @@ public class Win32AppWorkarounds {
     }
 
 
-
     private void setProcessAffinity(Window window, int processAffinity) {
         WinHandler winHandler = activity.getWinHandler();
         int processId = window.getProcessId();
@@ -126,7 +124,6 @@ public class Win32AppWorkarounds {
         }
     }
 
-    // Base class for all workarounds
     private abstract static class Workaround {}
 
     private static class TaskAffinityWorkaround extends Workaround {

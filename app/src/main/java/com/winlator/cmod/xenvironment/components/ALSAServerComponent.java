@@ -47,12 +47,10 @@ public class ALSAServerComponent extends EnvironmentComponent {
             return;
         }
 
-        // Use the new getter to access the list of clients
         SparseArray<Client> clients = connector.getConnectedClients();
         for (int i = 0; i < clients.size(); i++) {
             Client client = clients.valueAt(i);
             Object tag = client.getTag();
-            // Check if the client's tag is an ALSAClient instance
             if (tag instanceof ALSAClient) {
                 ((ALSAClient) tag).onAudioDeviceChanged();
             }

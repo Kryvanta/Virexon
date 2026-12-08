@@ -88,7 +88,6 @@ public class InputControlsView extends View {
     }
 
 
-
     @SuppressLint("ResourceType")
     public InputControlsView(Context context) {
         super(context);
@@ -126,7 +125,6 @@ public class InputControlsView extends View {
         setBackgroundColor(0x00000000);
         setPointerIcon(PointerIcon.load(getResources(), R.drawable.hidden_pointer_arrow));
 
-        // If focusOnStick is true, adjust the layout params to match the stick element size
         if (focusOnStick) {
             setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -154,12 +152,10 @@ public class InputControlsView extends View {
         int width, height;
 
         if (stickElement != null && isFocusedOnStick()) {
-            // If focusing on the stick, set width and height to the stick's bounding box size
             Rect boundingBox = stickElement.getBoundingBox();
             width = boundingBox.width();
             height = boundingBox.height();
         } else {
-            // Default behavior for full screen
             width = getWidth();
             height = getHeight();
         }
@@ -178,7 +174,6 @@ public class InputControlsView extends View {
         }
 
         if (stickElement != null) {
-            // Draw only the stick element if focus mode is active
             stickElement.draw(canvas);
         }
 
@@ -203,7 +198,6 @@ public class InputControlsView extends View {
             invalidate(); // Redraw the stick in the centered position
         }
     }
-
 
 
     public void initializeStickElement(float x, float y, float scale) {
@@ -418,25 +412,6 @@ public class InputControlsView extends View {
     }
 
 
-//    private void processJoystickInput(ExternalController controller) {
-//        ExternalControllerBinding controllerBinding;
-//        final int[] axes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y};
-//        final float[] values = {controller.state.thumbLX, controller.state.thumbLY, controller.state.thumbRX, controller.state.thumbRY, controller.state.getDPadX(), controller.state.getDPadY()};
-//
-//        for (byte i = 0; i < axes.length; i++) {
-//            if (Math.abs(values[i]) > ControlElement.STICK_DEAD_ZONE) {
-//                controllerBinding = controller.getControllerBinding(ExternalControllerBinding.getKeyCodeForAxis(axes[i], Mathf.sign(values[i])));
-//                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), true, values[i]);
-//            }
-//            else {
-//                controllerBinding = controller.getControllerBinding(ExternalControllerBinding.getKeyCodeForAxis(axes[i], (byte) 1));
-//                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), false, values[i]);
-//                controllerBinding = controller.getControllerBinding(ExternalControllerBinding.getKeyCodeForAxis(axes[i], (byte)-1));
-//                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), false, values[i]);
-//            }
-//        }
-//    }
-
     private void processJoystickInput(ExternalController controller) {
         final int[] axes = {
                 MotionEvent.AXIS_X, MotionEvent.AXIS_Y,
@@ -459,7 +434,6 @@ public class InputControlsView extends View {
                     handleInputEvent(controllerBinding.getBinding(), true, value);
                 }
             } else {
-                // Handle releasing the bindings when the axis returns to deadzone
                 for (byte sign = -1; sign <= 1; sign += 2) {
                     int keyCode = ExternalControllerBinding.getKeyCodeForAxis(axes[i], sign);
                     ExternalControllerBinding controllerBinding = controller.getControllerBinding(keyCode);
@@ -471,26 +445,6 @@ public class InputControlsView extends View {
         }
     }
 
-
-
-//    @Override
-//    public boolean onGenericMotionEvent(MotionEvent event) {
-//        if (!editMode && profile != null) {
-//            ExternalController controller = profile.getController(event.getDeviceId());
-//            if (controller != null && controller.updateStateFromMotionEvent(event)) {
-//                ExternalControllerBinding controllerBinding;
-//                controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_L2);
-//                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), controller.state.isPressed(ExternalController.IDX_BUTTON_L2));
-//
-//                controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_R2);
-//                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), controller.state.isPressed(ExternalController.IDX_BUTTON_R2));
-//
-//                processJoystickInput(controller);
-//                return true;
-//            }
-//        }
-//        return super.onGenericMotionEvent(event);
-//    }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
@@ -508,20 +462,16 @@ public class InputControlsView extends View {
 
 
         if (!editMode && profile != null) {
-            // Retrieve the associated controller for this event
             ExternalController controller = profile.getController(event.getDeviceId());
 
             if (controller != null && controller.updateStateFromMotionEvent(event)) {
-                // Process L2 and R2 button bindings
                 ExternalControllerBinding controllerBinding;
 
-                // L2 button
                 controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_L2);
                 if (controllerBinding != null) {
                     handleInputEvent(controllerBinding.getBinding(), controller.state.isPressed(ExternalController.IDX_BUTTON_L2));
                 }
 
-                // R2 button
                 controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_R2);
                 if (controllerBinding != null) {
                     handleInputEvent(controllerBinding.getBinding(), controller.state.isPressed(ExternalController.IDX_BUTTON_R2));
@@ -531,15 +481,12 @@ public class InputControlsView extends View {
                 Log.d("InputEvent", "Device ID: " + event.getDeviceId());
                 Log.d("InputEvent", "Action: " + event.getAction());
 
-                // Process joystick inputs for mouse movement and other bindings
                 processJoystickInput(controller);
 
-                // Return true to indicate the motion event was handled
                 return true;
             }
         }
 
-        // Pass the event to the super method if not handled
         return super.onGenericMotionEvent(event);
     }
 
@@ -549,7 +496,6 @@ public class InputControlsView extends View {
 
         boolean hapticsEnabled = preferences.getBoolean("touchscreen_haptics_enabled", true);
 
-        // Reset the timeout when touch events occur within InputControlsView
         resetTouchscreenTimeout();
 
         if (editMode && readyToDraw) {
@@ -603,7 +549,6 @@ public class InputControlsView extends View {
                         if (element.handleTouchDown(pointerId, x, y)) {
                             handled = true;
 
-                            // Trigger haptic feedback for input controls
                             if (hapticsEnabled) {
                                 Vibrator vibrator = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
                                 if (vibrator != null && vibrator.hasVibrator()) {
@@ -649,15 +594,9 @@ public class InputControlsView extends View {
     }
 
 
-
-
-
     private void resetTouchscreenTimeout() {
-//        Log.d("InputControlsView", "Touch detected, resetting timeout.");
         if (timeoutHandler != null && hideControlsRunnable != null) {
-            // Cancel any pending hide requests
             timeoutHandler.removeCallbacks(hideControlsRunnable);
-            // Post a new request to hide the controls after 5 seconds
             timeoutHandler.postDelayed(hideControlsRunnable, 5000); // Adjust timeout as necessary
         }
     }

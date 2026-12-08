@@ -155,7 +155,6 @@ public class GraphicsDriverConfigDialog extends ContentDialog {
         String adrenotoolsTurnip = config.getOrDefault("adrenotoolsTurnip", "1"); // Default to "1" (checked)
         String frameSync = config.getOrDefault("frameSync", "Normal");
 
-        // Update the selectedVersion whenever the user selects a different version
         sVersion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -200,15 +199,12 @@ public class GraphicsDriverConfigDialog extends ContentDialog {
             isAdrenotoolsTurnip = isChecked ? "1" : "0";
         });
 
-        // Ensure ContentsManager syncContents is called
         ContentsManager contentsManager = new ContentsManager(anchor.getContext());
         contentsManager.syncContents();
         
-        // Populate the spinner with available versions from ContentsManager and pre-select the initial version
         populateGraphicsDriverVersions(anchor.getContext(), contentsManager, initialVersion, blExtensions, maxDeviceMemory, frameSync, graphicsDriver);
 
         setOnConfirmCallback(() -> {
-            // Reset blacklistedExtensions before rebuilding it
             blacklistedExtensions = "";
             ArrayList<String> blacklist = new ArrayList<>();
             for (HashMap.Entry<String, Boolean> entry : extensionsState.entrySet()) {
@@ -233,20 +229,17 @@ public class GraphicsDriverConfigDialog extends ContentDialog {
 
         wrapperVersions.addAll(Arrays.asList(wrapperDefaultVersions));
         
-        // Add installed versions from AdrenotoolsManager
         AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(context);
         wrapperVersions.addAll(adrenotoolsManager.enumarateInstalledDrivers());
 
 
         availableExtensions = new ArrayList<>(Arrays.asList(GPUInformation.enumerateExtensions()));
 
-        // Remove essential and wrapper disabled extensions
         String[] essentialExtensions = {"VK_EXT_hdr_metadata", "VK_GOOGLE_display_timing", "VK_KHR_shader_float_controls", "VK_KHR_shader_presentable_image", "VK_EXT_image_compression_control_swapchain"};
         for (String extension : essentialExtensions) {
             availableExtensions.remove(extension);
         }
 
-        // Set the adapter and select the initial version
         ArrayAdapter<String> wrapperAdapter = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, wrapperVersions);
         ExtensionAdapter extensionsAdapter = new ExtensionAdapter(context, availableExtensions);
 
@@ -262,22 +255,18 @@ public class GraphicsDriverConfigDialog extends ContentDialog {
         sVersion.setAdapter(wrapperAdapter);
         sAvailableExtensions.setAdapter(extensionsAdapter);
         
-        // We can start logging selected graphics driver and initial version
         Log.d(TAG, "Graphics driver: " + graphicsDriver);
         Log.d(TAG, "Initial version: " + initialVersion);
 
-        // Use the custom selection logic
         setSpinnerSelectionWithFallback(sVersion, initialVersion, graphicsDriver);
         AppUtils.setSpinnerSelectionFromNumber(sMaxDeviceMemory, maxDeviceMemory);
         AppUtils.setSpinnerSelectionFromValue(sFrameSynchronization, frameSync);
 
-        // We can log the spinner values now
         Log.d(TAG, "Spinner selected position: " + sVersion.getSelectedItemPosition());
         Log.d(TAG, "Spinner selected value: " + sVersion.getSelectedItem());
     }
 
     private void setSpinnerSelectionWithFallback(Spinner spinner, String version, String graphicsDriver) {
-        // First, attempt to find an exact match (case-insensitive)
         for (int i = 0; i < spinner.getCount(); i++) {
             String item = spinner.getItemAtPosition(i).toString();
             if (item.equalsIgnoreCase(version)) {

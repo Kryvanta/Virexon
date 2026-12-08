@@ -61,7 +61,6 @@ public class ContentsFragment extends Fragment {
         manager = new ContentsManager(getContext());
         manager.syncContents();
 
-        // Initialize isDarkMode based on shared preferences or theme
         isDarkMode = PreferenceManager.getDefaultSharedPreferences(getContext())
                 .getBoolean("dark_mode", true);
     }
@@ -140,7 +139,6 @@ public class ContentsFragment extends Fragment {
             typeList.add(type.toString());
         spinner.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, typeList));
 
-        // Set the popup background based on the theme
         spinner.setPopupBackgroundResource(isDarkMode ? R.drawable.content_dialog_background_dark : R.drawable.content_dialog_background);
 
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {

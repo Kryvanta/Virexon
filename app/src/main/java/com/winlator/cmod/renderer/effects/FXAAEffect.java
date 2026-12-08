@@ -4,29 +4,22 @@ import com.winlator.cmod.renderer.material.ScreenMaterial;
 import com.winlator.cmod.renderer.material.ShaderMaterial;
 
 public class FXAAEffect extends Effect {
-    // Constructor
     public FXAAEffect() {
         super(); // Calls the constructor of the superclass Effect
     }
 
-    // Creates and returns the ShaderMaterial for this effect
     @Override
     protected ShaderMaterial createMaterial() {
-        // Returns an instance of the inner class which extends ScreenMaterial and implements the FXAA shader
         return new FXAAMaterial();
     }
 
-    // Inner class implementing the FXAA shader material
     private class FXAAMaterial extends ScreenMaterial {
-        // Constructor for the inner class, calls the superclass constructor
         public FXAAMaterial() {
             super();
         }
 
         @Override
         protected String getFragmentShader() {
-            // Returns the GLSL fragment shader as a string.
-            // This shader applies the FXAA technique to the screen texture.
             return String.join("\n", new CharSequence[]{
                     "precision highp float;",
                     "#define FXAA_MIN_REDUCE (1.0 / 128.0)",

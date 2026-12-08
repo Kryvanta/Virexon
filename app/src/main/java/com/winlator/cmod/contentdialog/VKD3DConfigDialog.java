@@ -40,12 +40,10 @@ public class VKD3DConfigDialog extends ContentDialog {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         sFeatureLevel.setAdapter(adapter);
 
-        // Retrieve and apply previously saved config values
         KeyValueSet config = parseConfig(anchor.getTag());
         setSpinnerSelectionByIdentifier(sVersion, config.get("vkd3dVersion"));
         AppUtils.setSpinnerSelectionFromIdentifier(sFeatureLevel, config.get("vkd3dLevel"));
 
-        // Save selection on confirmation
         setOnConfirmCallback(() -> {
             VKD3DVersionItem selectedItem = (VKD3DVersionItem) sVersion.getSelectedItem();
             config.put("vkd3dVersion", selectedItem.getIdentifier()); // Save identifier
@@ -63,17 +61,14 @@ public class VKD3DConfigDialog extends ContentDialog {
         envVars.put("VKD3D_FEATURE_LEVEL", config.get("vkd3dLevel"));
     }
 
-    // Method to load versions into the VKD3D version spinner
     private void loadVkd3dVersionSpinner(ContentsManager manager, Spinner spinner) {
         List<VKD3DVersionItem> itemList = new ArrayList<>();
 
-        // Add predefined versions
         String[] originalItems = context.getResources().getStringArray(R.array.vkd3d_version_entries);
         for (String version : originalItems) {
             itemList.add(new VKD3DVersionItem(version, 0)); // For predefined versions, use 0 as verCode
         }
 
-        // Add installed content profiles
         for (ContentProfile profile : manager.getProfiles(ContentProfile.ContentType.CONTENT_TYPE_VKD3D)) {
             String displayName = profile.verName;  // Display name for the spinner
             int versionCode = profile.verCode;     // Unique version code if available
@@ -84,7 +79,6 @@ public class VKD3DConfigDialog extends ContentDialog {
         spinner.setAdapter(adapter);
     }
 
-    // Method to set spinner selection by identifier
     private void setSpinnerSelectionByIdentifier(Spinner spinner, String identifier) {
         for (int i = 0; i < spinner.getCount(); i++) {
             VKD3DVersionItem item = (VKD3DVersionItem) spinner.getItemAtPosition(i);

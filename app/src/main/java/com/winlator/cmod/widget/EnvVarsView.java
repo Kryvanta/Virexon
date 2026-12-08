@@ -45,27 +45,22 @@ public class EnvVarsView extends FrameLayout {
     private final LayoutInflater inflater;
     private boolean isDarkMode; // Field to track dark mode state
 
-    // Interface for callback to get value from dynamically created views
     private interface GetValueCallback {
         String call();
     }
 
-    // Default constructor
     public EnvVarsView(Context context) {
         this(context, null);
     }
 
-    // Constructor with AttributeSet
     public EnvVarsView(Context context, @Nullable AttributeSet attrs) {
         this(context, attrs, 0);
     }
 
-    // Constructor with AttributeSet and defStyleAttr
     public EnvVarsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         this(context, attrs, defStyleAttr, 0);
     }
 
-    // Constructor with AttributeSet, defStyleAttr, and defStyleRes
     public EnvVarsView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         inflater = LayoutInflater.from(context);
@@ -83,7 +78,6 @@ public class EnvVarsView extends FrameLayout {
         addView(emptyTextView);
     }
 
-    // Constructor with dark mode support
     public EnvVarsView(Context context, boolean isDarkMode) {
         this(context, null, isDarkMode);
     }
@@ -116,7 +110,6 @@ public class EnvVarsView extends FrameLayout {
         applyDarkTheme(emptyTextView);
     }
 
-    // Method to find known environment variable configuration
     private String[] findKnownEnvVar(String name) {
         for (String[] values : knownEnvVars) {
             if (values[0].equals(name)) {
@@ -126,7 +119,6 @@ public class EnvVarsView extends FrameLayout {
         return null;
     }
 
-    // Method to apply dark theme styles
     private void applyDarkTheme(View view) {
         if (isDarkMode) {
             if (view instanceof TextView) {
@@ -138,15 +130,11 @@ public class EnvVarsView extends FrameLayout {
             } else if (view instanceof Spinner) {
                 ((Spinner) view).setPopupBackgroundResource(R.drawable.content_dialog_background_dark);
             } else if (view instanceof ToggleButton) {
-                // Apply custom styles if needed for ToggleButton
-                // For example, you could change the background or text colors
             }
         } else {
-            // Apply light theme if needed
         }
     }
 
-    // Method to get environment variables as a string
     public String getEnvVars() {
         EnvVars envVars = new EnvVars();
         for (int i = 0; i < container.getChildCount(); i++) {
@@ -159,7 +147,6 @@ public class EnvVarsView extends FrameLayout {
         return envVars.toString();
     }
 
-    // Method to check if a name is contained in the environment variables
     public boolean containsName(String name) {
         for (int i = 0; i < container.getChildCount(); i++) {
             View child = container.getChildAt(i);
@@ -169,7 +156,6 @@ public class EnvVarsView extends FrameLayout {
         return false;
     }
 
-    // Method to add an environment variable
     public void add(String name, String value) {
         final Context context = getContext();
         final View itemView = inflater.inflate(R.layout.env_vars_list_item, container, false);
@@ -270,7 +256,6 @@ public class EnvVarsView extends FrameLayout {
     }
 
 
-    // Method to set the environment variables
     public void setEnvVars(EnvVars envVars) {
         container.removeAllViews();
         for (String name : envVars) add(name, envVars.get(name));

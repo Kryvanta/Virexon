@@ -330,7 +330,6 @@ public final class FEXCoreManager {
             String multiBlockValue = (config.getString("Multiblock").equals("1")) ? "Enabled" : "Disabled";
             return String.format("TSOMode %s, x87Mode %s, MultiBlock %s", tsoPreset, x87mode, multiBlockValue);
         } catch (JSONException e) {
-            // Return a default or error string if parsing fails
             return "TSOMode Fast, x87Mode Fast, MultiBlock Disabled";
         }
     }

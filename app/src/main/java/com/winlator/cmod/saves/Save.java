@@ -20,7 +20,6 @@ public class Save {
     public final File file;
     private final JSONObject extraData = new JSONObject();
 
-    // Add ContainerManager as a parameter to the constructor
     public Save(ContainerManager containerManager, Container container, File file) {
         this.container = container;
         this.file = file;
@@ -34,10 +33,8 @@ public class Save {
             title = saveData.getString("Title");
             path = saveData.getString("Path");
 
-            // Handle ContainerID from JSON if not directly passed
             if (container == null && saveData.has("ContainerID")) {
                 int containerId = saveData.getInt("ContainerID");
-                // Use the provided ContainerManager to get the Container instance
                 this.container = containerManager.getContainerById(containerId);
             }
 

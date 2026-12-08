@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Virexon version and engine
-      placeholder: "Virexon 0.1.0, Engine 1 (Container) or Engine 2 (QEMU VM)"
+      placeholder: "Virexon 0.2.0, Engine 1 (Container) or Engine 2 (QEMU VM)"
     validations:
       required: true
   - type: dropdown
@@ -30,6 +30,7 @@ body:
       options:
         - Container / Proton / DXVK
         - Windows ARM VM (QEMU / EDK2)
+        - Laptop Mode Web Hub (QR / H.264 / Audio)
         - External display / Input
         - Root / Shizuku privileges
     validations:
@@ -37,5 +38,7 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Error message or logcat (if any)
+      label: Diagnostics or error report (if any)
+      description: |
+        Use **Settings -> Copy diagnostics**, or tap **Copy error** on the crash recovery dialog, and paste here.
       render: text
