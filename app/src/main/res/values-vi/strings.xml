@@ -729,10 +729,6 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="vm_kvm_ready">/dev/kvm: Sẵn sàng</string>
     <string name="vm_kvm_gunyah">/dev/kvm: Không (/dev/gunyah)</string>
     <string name="vm_kvm_unavailable">/dev/kvm: Không</string>
-    <string name="nav_tab_vm">Windows</string>
-    <string name="nav_tab_containers">Containers</string>
-    <string name="nav_tab_library">Thư viện</string>
-    <string name="nav_tab_tools">Hệ thống</string>
     <string name="tools_section_controls">Cấu hình &amp; Điều khiển</string>
     <string name="tools_section_runtime">Runtime &amp; Đồ họa</string>
     <string name="tools_section_data">Dữ liệu &amp; Chẩn đoán</string>

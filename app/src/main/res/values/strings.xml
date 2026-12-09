@@ -736,10 +736,6 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="vm_kvm_ready">/dev/kvm: Ready</string>
     <string name="vm_kvm_gunyah">/dev/kvm: Unavailable (/dev/gunyah)</string>
     <string name="vm_kvm_unavailable">/dev/kvm: Unavailable</string>
-    <string name="nav_tab_vm">Windows</string>
-    <string name="nav_tab_containers">Containers</string>
-    <string name="nav_tab_library">Library</string>
-    <string name="nav_tab_tools">System</string>
     <string name="tools_section_controls">Configuration &amp; Input</string>
     <string name="tools_section_runtime">Runtime &amp; Graphics</string>
     <string name="tools_section_data">Data &amp; Diagnostics</string>

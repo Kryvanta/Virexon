@@ -15,7 +15,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 /**
- * Zero-allocation Monolith trackpad surface used on the phone screen while a Windows VM
+ * Zero-allocation trackpad surface used on the phone screen while a Windows VM
  * is presented fullscreen on an external display.
  */
 public final class VmExternalTrackpadView extends View {

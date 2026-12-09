@@ -26,7 +26,6 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -451,74 +450,6 @@ public class ContainersFragment extends Fragment {
         startActivity(intent);
     }
 
-    private void copyDevLibs() {
-        android.content.res.AssetManager assetManager = requireActivity().getAssets();
-        String sourceDir = "devLibs";
-        String destDir = new File(ImageFs.find(requireContext()).getRootDir(), "opt/proton-9.0-arm64ec/lib/wine/aarch64-unix/").getPath();
-
-        try {
-            java.io.File destDirFile = new java.io.File(destDir);
-            if (!destDirFile.exists()) {
-                if (!destDirFile.mkdirs()) {
-                    android.widget.Toast.makeText(requireActivity(), "Failed to create destination directory.", android.widget.Toast.LENGTH_SHORT).show();
-                    return;
-                }
-            }
-
-            String[] files = assetManager.list(sourceDir);
-            if (files == null || files.length == 0) {
-                android.widget.Toast.makeText(requireActivity(), "No dev libs found in assets.", android.widget.Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            for (String filename : files) {
-                java.io.InputStream in = null;
-                java.io.OutputStream out = null;
-                try {
-                    in = assetManager.open(sourceDir + "/" + filename);
-                    java.io.File outFile = new java.io.File(destDir, filename);
-                    out = new java.io.FileOutputStream(outFile);
-
-                    byte[] buffer = new byte[1024];
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
-                    }
-                } catch (java.io.IOException e) {
-                    android.util.Log.e("CopyDevLibs", "Failed to copy asset file: " + filename, e);
-                    throw new java.io.IOException("Failed to copy " + filename, e); // Rethrow to be caught by the outer catch block
-                } finally {
-                    if (in != null) {
-                        try {
-                            in.close();
-                        } catch (java.io.IOException e) {
-                        }
-                    }
-                    if (out != null) {
-                        try {
-                            out.flush();
-                            out.close();
-                        } catch (java.io.IOException e) {
-                        }
-                    }
-                }
-            }
-
-            android.widget.Toast.makeText(requireActivity(), "Dev libs copied successfully!", android.widget.Toast.LENGTH_SHORT).show();
-
-        } catch (java.io.IOException e) {
-            android.util.Log.e("CopyDevLibs", "An error occurred during asset copying.", e);
-            android.widget.Toast.makeText(requireActivity(), "Error copying dev libs.", android.widget.Toast.LENGTH_SHORT).show();
-        }
-    }
-
-
-    private void openTerminal() {
-        Intent intent = new Intent(getContext(), TerminalActivity.class);
-        startActivity(intent);
-    }
-
-
     private void showImportInfoDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
         builder.setTitle("Import Container");
@@ -641,13 +572,6 @@ public class ContainersFragment extends Fragment {
             if (uuid.equals(sc.getExtra("uuid"))) return sc;
         }
         return null;
-    }
-
-    private void setFavorite(@NonNull Shortcut sc) {
-        if (sc.getExtra("uuid").isEmpty()) sc.genUUID();
-        PreferenceManager.getDefaultSharedPreferences(getContext())
-                .edit().putString(PREF_FAVORITE_UUID, sc.getExtra("uuid")).apply();
-        requireActivity().invalidateOptionsMenu();
     }
 
     private void clearFavorite() {

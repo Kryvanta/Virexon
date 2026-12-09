@@ -53,6 +53,7 @@ import dev.kryvanta.virexon.display.ExternalDisplayHelper;
 import dev.kryvanta.virexon.display.VirexonVmPresentation;
 import dev.kryvanta.virexon.display.VmExternalTrackpadView;
 import dev.kryvanta.virexon.display.VmSurfaceRenderer;
+import dev.kryvanta.virexon.ui.SuiteTheme;
 import dev.kryvanta.virexon.vm.QemuProcessRunner;
 import dev.kryvanta.virexon.vm.QemuQmpClient;
 import dev.kryvanta.virexon.vm.QemuRuntimeInstaller;
@@ -106,7 +107,6 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private final AtomicBoolean jpegInFlight = new AtomicBoolean(false);
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
     private final Paint drawPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private volatile long lastLocalMirrorAtMs = 0L;
 
     private WindowsVmManager vmManager;
     private WindowsVmConfig vmConfig;
@@ -1543,11 +1543,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         }
         tvAccelStatus.setText(badge);
         if (vmPaused) {
-            tvAccelStatus.setTextColor(Color.parseColor("#F59E0B"));
+            tvAccelStatus.setTextColor(SuiteTheme.WARN);
         } else if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.HOT) {
-            tvAccelStatus.setTextColor(Color.parseColor("#EF4444"));
+            tvAccelStatus.setTextColor(SuiteTheme.ERROR);
         } else if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.WARM) {
-            tvAccelStatus.setTextColor(Color.parseColor("#F59E0B"));
+            tvAccelStatus.setTextColor(SuiteTheme.WARN);
         } else {
             tvAccelStatus.setTextColor(getResources().getColor(R.color.suite_success, null));
         }

@@ -6,13 +6,10 @@ import dev.kryvanta.virexon.ui.MachinesFragment;
 
 import android.Manifest;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.res.AssetManager;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -58,7 +55,6 @@ import dev.kryvanta.virexon.update.VirexonUpdateChecker;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -66,7 +62,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 
@@ -119,8 +114,6 @@ public class MainActivity extends AppCompatActivity {
     private SaveEditDialog saveEditDialog;
     private SaveManager saveManager;
     private ContainerManager containerManager;
-
-    private SaveEditDialog currentSaveEditDialog;
 
     private boolean isDarkMode;
 
@@ -430,13 +423,6 @@ public class MainActivity extends AppCompatActivity {
         } else {
             Log.d("WinActivity", "No dialog found for request code: " + requestCode);
         }
-    }
-
-    private void showSavesFragment() {
-        SavesFragment fragment = new SavesFragment();
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.FLFragmentContainer, fragment)
-                .commit();
     }
 
     public void showSaveEditDialog(Save saveToEdit) {

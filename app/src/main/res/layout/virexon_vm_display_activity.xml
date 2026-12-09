@@ -12,7 +12,7 @@
         android:focusable="true"
         android:focusableInTouchMode="true" />
 
-    <!-- Dedicated Monolith Phone Trackpad Mode while VM outputs to External Display -->
+    <!-- Dedicated Phone Trackpad Mode while VM outputs to External Display -->
     <LinearLayout
         android:id="@+id/LLVmExternalTrackpad"
         android:layout_width="match_parent"
@@ -177,7 +177,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Pure-Dark Monolith Boot / Status Overlay -->
+    <!-- Pure-Dark Boot / Status Overlay -->
     <LinearLayout
         android:id="@+id/LLVmBootOverlay"
         android:layout_width="wrap_content"

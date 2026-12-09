@@ -104,7 +104,7 @@ public class ConfigFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         ActionBar actionBar = ((AppCompatActivity) requireActivity()).getSupportActionBar();
         if (actionBar != null) {
-            actionBar.setTitle(R.string.nav_tab_tools);
+            actionBar.setTitle(R.string.tab_config);
         }
         refreshStatusAsync();
     }

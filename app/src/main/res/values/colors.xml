@@ -18,7 +18,6 @@
     <color name="suite_success">#22C55E</color>
     <color name="suite_success_bg">#2222C55E</color>
     <color name="suite_warn">#F59E0B</color>
-    <color name="suite_error">#EF4444</color>
 
     <color name="seekbar_blue">#0A84FF</color>
     <color name="seekbar_blue_track">#330A84FF</color>
