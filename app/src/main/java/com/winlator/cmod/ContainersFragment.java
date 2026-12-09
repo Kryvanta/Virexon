@@ -254,7 +254,7 @@ public class ContainersFragment extends Fragment {
             } else if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.WARM) {
                 tvContainerTelemetry.setTextColor(Color.parseColor("#F59E0B"));
             } else {
-                tvContainerTelemetry.setTextColor(ctx.getColor(R.color.monolith_text_muted));
+                tvContainerTelemetry.setTextColor(ctx.getColor(R.color.suite_text_muted));
             }
         }
         if (bgExecutor.isShutdown()) return;

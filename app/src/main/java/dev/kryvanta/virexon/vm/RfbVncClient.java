@@ -11,6 +11,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,6 +44,12 @@ public final class RfbVncClient {
     private final FrameListener listener;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Object writeLock = new Object();
+    private final Object pointerLock = new Object();
+    private boolean pointerMovePending = false;
+    private int pendingPointerMask = 0;
+    private int pendingPointerX = 0;
+    private int pendingPointerY = 0;
+    private int lastQueuedPointerMask = 0;
     private final ExecutorService sendExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "VirexonRfbSend");
         t.setDaemon(true);
@@ -161,11 +170,16 @@ public final class RfbVncClient {
         for (int attempt = 0; attempt < 40 && running.get(); attempt++) {
             Socket s = new Socket();
             try {
+                try {
+                    s.setReceiveBufferSize(512 * 1024);
+                    s.setSendBufferSize(64 * 1024);
+                } catch (Exception ignored) {
+                }
                 s.connect(new InetSocketAddress(host, port), 500);
                 s.setTcpNoDelay(true);
                 socket = s;
-                in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 65536));
-                out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 4096));
+                in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 262144));
+                out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 16384));
                 return;
             } catch (IOException e) {
                 lastErr = e;
@@ -354,22 +368,37 @@ public final class RfbVncClient {
             int fbHeight
     ) {
         if (srcBytes == null || dstPixels == null || rw <= 0 || rh <= 0 || fbWidth <= 0 || fbHeight <= 0) return;
+        long requiredBytes = (long) rw * rh * 4L;
+        if (requiredBytes > Integer.MAX_VALUE || srcBytes.length < requiredBytes) return;
+        if (dstPixels.length < (long) fbWidth * fbHeight) return;
+
         int rowStart = Math.max(0, -ry);
         int rowEnd = Math.min(rh, fbHeight - ry);
         int colStart = Math.max(0, -rx);
         int colEnd = Math.min(rw, fbWidth - rx);
         if (rowStart >= rowEnd || colStart >= colEnd) return;
 
-        int srcStride = rw * 4;
+        IntBuffer intBuf = ByteBuffer.wrap(srcBytes, 0, (int) requiredBytes)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .asIntBuffer();
+
+        if (rx == 0 && rw == fbWidth && rowStart == 0 && rowEnd == rh && colStart == 0 && colEnd == rw) {
+            int dstStart = ry * fbWidth;
+            int count = rw * rh;
+            intBuf.get(dstPixels, dstStart, count);
+            for (int i = dstStart, end = dstStart + count; i < end; i++) {
+                dstPixels[i] |= 0xff000000;
+            }
+            return;
+        }
+
+        int copyCols = colEnd - colStart;
         for (int row = rowStart; row < rowEnd; row++) {
-            int srcRowOffset = row * srcStride;
-            int dstRowOffset = (ry + row) * fbWidth + rx;
-            for (int col = colStart; col < colEnd; col++) {
-                int p = srcRowOffset + col * 4;
-                int b = srcBytes[p] & 0xff;
-                int g = srcBytes[p + 1] & 0xff;
-                int r = srcBytes[p + 2] & 0xff;
-                dstPixels[dstRowOffset + col] = 0xff000000 | (r << 16) | (g << 8) | b;
+            intBuf.position(row * rw + colStart);
+            int dstStart = (ry + row) * fbWidth + rx + colStart;
+            intBuf.get(dstPixels, dstStart, copyCols);
+            for (int i = dstStart, end = dstStart + copyCols; i < end; i++) {
+                dstPixels[i] |= 0xff000000;
             }
         }
     }
@@ -386,27 +415,25 @@ public final class RfbVncClient {
             int fbHeight
     ) {
         if (w <= 0 || h <= 0 || pixels == null || fbWidth <= 0 || fbHeight <= 0) return;
-        long total = (long) w * h;
-        if (total > MAX_FRAME_BYTES / 4L || pixels.length < (long) fbWidth * fbHeight) return;
-        int[] tmp = new int[(int) total];
-        for (int row = 0; row < h; row++) {
-            int sy = srcY + row;
-            if (sy < 0 || sy >= fbHeight) continue;
-            for (int col = 0; col < w; col++) {
-                int sx = srcX + col;
-                if (sx >= 0 && sx < fbWidth) {
-                    tmp[row * w + col] = pixels[sy * fbWidth + sx];
-                }
+        if (pixels.length < (long) fbWidth * fbHeight) return;
+        int rowStart = Math.max(0, Math.max(-srcY, -dstY));
+        int rowEnd = Math.min(h, Math.min(fbHeight - srcY, fbHeight - dstY));
+        int colStart = Math.max(0, Math.max(-srcX, -dstX));
+        int colEnd = Math.min(w, Math.min(fbWidth - srcX, fbWidth - dstX));
+        if (rowStart >= rowEnd || colStart >= colEnd) return;
+
+        int copyCols = colEnd - colStart;
+        if (dstY > srcY) {
+            for (int row = rowEnd - 1; row >= rowStart; row--) {
+                int srcPos = (srcY + row) * fbWidth + srcX + colStart;
+                int dstPos = (dstY + row) * fbWidth + dstX + colStart;
+                System.arraycopy(pixels, srcPos, pixels, dstPos, copyCols);
             }
-        }
-        for (int row = 0; row < h; row++) {
-            int dy = dstY + row;
-            if (dy < 0 || dy >= fbHeight) continue;
-            for (int col = 0; col < w; col++) {
-                int dx = dstX + col;
-                if (dx >= 0 && dx < fbWidth) {
-                    pixels[dy * fbWidth + dx] = tmp[row * w + col];
-                }
+        } else {
+            for (int row = rowStart; row < rowEnd; row++) {
+                int srcPos = (srcY + row) * fbWidth + srcX + colStart;
+                int dstPos = (dstY + row) * fbWidth + dstX + colStart;
+                System.arraycopy(pixels, srcPos, pixels, dstPos, copyCols);
             }
         }
     }
@@ -426,23 +453,64 @@ public final class RfbVncClient {
 
     public void sendPointerEvent(int buttonMask, int x, int y) {
         if (!running.get() || sendExecutor.isShutdown()) return;
-        int clampedX = Math.max(0, Math.min(Math.max(0, width - 1), x));
-        int clampedY = Math.max(0, Math.min(Math.max(0, height - 1), y));
+        final int mask = buttonMask & 0xff;
+        final int clampedX = Math.max(0, Math.min(Math.max(0, width - 1), x));
+        final int clampedY = Math.max(0, Math.min(Math.max(0, height - 1), y));
+        final boolean shouldScheduleMove;
+        synchronized (pointerLock) {
+            if (mask == lastQueuedPointerMask) {
+                pendingPointerMask = mask;
+                pendingPointerX = clampedX;
+                pendingPointerY = clampedY;
+                if (pointerMovePending) {
+                    return;
+                }
+                pointerMovePending = true;
+                shouldScheduleMove = true;
+            } else {
+                pointerMovePending = false;
+                lastQueuedPointerMask = mask;
+                shouldScheduleMove = false;
+            }
+        }
         try {
             sendExecutor.execute(() -> {
+                final int sendMask;
+                final int sendX;
+                final int sendY;
+                if (shouldScheduleMove) {
+                    synchronized (pointerLock) {
+                        if (!pointerMovePending) {
+                            return;
+                        }
+                        pointerMovePending = false;
+                        sendMask = pendingPointerMask;
+                        sendX = pendingPointerX;
+                        sendY = pendingPointerY;
+                    }
+                } else {
+                    sendMask = mask;
+                    sendX = clampedX;
+                    sendY = clampedY;
+                }
                 synchronized (writeLock) {
                     if (out == null) return;
                     try {
                         out.writeByte(5);
-                        out.writeByte(buttonMask & 0xff);
-                        out.writeShort(clampedX);
-                        out.writeShort(clampedY);
+                        out.writeByte(sendMask);
+                        out.writeShort(sendX);
+                        out.writeShort(sendY);
                         out.flush();
                     } catch (IOException ignored) {
                     }
                 }
             });
         } catch (RejectedExecutionException ignored) {
+            if (shouldScheduleMove) {
+                synchronized (pointerLock) {
+                    pointerMovePending = false;
+                }
+            }
         }
     }
 

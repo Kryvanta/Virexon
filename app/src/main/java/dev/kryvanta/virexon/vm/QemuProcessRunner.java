@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import dev.kryvanta.virexon.VirexonHardwareProbe;
 import dev.kryvanta.virexon.privilege.ShellProcessRunner;
 import dev.kryvanta.virexon.privilege.VirexonPrivilegeManager;
 
@@ -81,6 +82,8 @@ public final class QemuProcessRunner {
             tmpDir.mkdirs();
         }
 
+        int tbSizeMb = QemuCommandBuilder.computeRecommendedTbSizeMb(
+                VirexonHardwareProbe.read(context).totalRamBytes, config.ramMb);
         List<String> qemuArgs = QemuCommandBuilder.buildArguments(
                 config,
                 accelMode,
@@ -89,7 +92,8 @@ public final class QemuProcessRunner {
                 QemuRuntimeInstaller.getEdk2CodeFile(context).getAbsolutePath(),
                 serialLog.getAbsolutePath(),
                 audioSocketPath,
-                qmpPort
+                qmpPort,
+                tbSizeMb
         );
 
         String libDir = QemuRuntimeInstaller.getLibDir(context).getAbsolutePath();
@@ -101,7 +105,7 @@ public final class QemuProcessRunner {
                     tmpDir.getAbsolutePath(),
                     qemuArgs,
                     pidFile.getAbsolutePath(),
-                    accelMode == VirexonVirtualizationProbe.AccelMode.TCG_ROOT_BOOST
+                    accelMode.requiresRoot
             );
             pb = new ProcessBuilder("/system/bin/sh", "-c", ShellProcessRunner.wrapSuCommand(cmd));
         } else {

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/suite_bg"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
 
     <androidx.recyclerview.widget.RecyclerView xmlns:app="http://schemas.android.com/apk/res-auto"
         android:id="@+id/RecyclerView"
@@ -14,22 +16,16 @@
         android:layout_weight="1"
         android:scrollbars="vertical"
         app:layoutManager="LinearLayoutManager" />
-   
 
-    <View style="@style/HorizontalLine" />
-
-    <LinearLayout
+    <Button
+        android:id="@+id/BTInstallDriver"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/BTInstallDriver"
-            style="@style/ButtonNeutral"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/install_drivers" />
-
-    </LinearLayout>
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/suite_primary_btn_bg"
+        android:text="@string/install_drivers"
+        android:textAllCaps="false"
+        android:textColor="@color/suite_text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 </LinearLayout>

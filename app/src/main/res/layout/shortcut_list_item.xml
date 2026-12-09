@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
-    android:background="@drawable/monolith_card_bg"
+    android:background="@drawable/suite_card_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="14dp">
@@ -24,7 +24,7 @@
             android:layout_width="42dp"
             android:layout_height="42dp"
             android:layout_marginEnd="12dp"
-            android:background="@drawable/monolith_item_bg">
+            android:background="@drawable/suite_item_bg">
 
             <ImageButton
                 android:id="@+id/ImageView"
@@ -48,7 +48,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -59,7 +59,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/monolith_text_muted"
+                android:textColor="@color/suite_text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
@@ -68,9 +68,9 @@
         android:id="@+id/BTMenu"
         android:layout_width="38dp"
         android:layout_height="38dp"
-        android:background="@drawable/monolith_secondary_btn_bg"
+        android:background="@drawable/suite_secondary_btn_bg"
         android:padding="9dp"
         android:scaleType="centerInside"
         android:src="@drawable/icon_list_item_menu"
-        app:tint="@color/monolith_text_muted" />
+        app:tint="@color/suite_text_muted" />
 </LinearLayout>

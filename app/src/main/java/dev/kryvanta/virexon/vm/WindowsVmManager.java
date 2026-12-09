@@ -438,6 +438,7 @@ public final class WindowsVmManager {
                 20_000L,
                 "create",
                 "-f", "qcow2",
+                "-o", "extended_l2=on,cluster_size=65536",
                 diskFile.getAbsolutePath(),
                 diskSizeGb + "G"
         );

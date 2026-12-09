@@ -599,7 +599,7 @@
                         android:id="@+id/TVUpdateVersion"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/monolith_text_primary"
+                        android:textColor="@color/suite_text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -609,7 +609,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:layout_marginBottom="8dp"
-                        android:textColor="@color/monolith_text_muted"
+                        android:textColor="@color/suite_text_muted"
                         android:textSize="12sp"
                         android:visibility="gone" />
 
@@ -668,7 +668,7 @@
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="72dp"
                 android:gravity="center"
-                android:textColor="@color/monolith_text_subtle"
+                android:textColor="@color/suite_text_subtle"
                 android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>

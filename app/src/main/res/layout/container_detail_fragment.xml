@@ -18,7 +18,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@color/monolith_surface"
+                android:background="@color/suite_surface"
                 android:padding="12dp"
                 android:layout_marginBottom="12dp">
 
@@ -28,7 +28,7 @@
                     android:text="@string/auto_preset_title"
                     android:textStyle="bold"
                     android:textSize="14sp"
-                    android:textColor="@color/monolith_text_primary" />
+                    android:textColor="@color/suite_text_primary" />
 
                 <TextView
                     android:id="@+id/TVAutoPresetHardware"
@@ -37,7 +37,7 @@
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="8dp"
                     android:textSize="12sp"
-                    android:textColor="@color/monolith_text_muted" />
+                    android:textColor="@color/suite_text_muted" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -50,9 +50,9 @@
                         android:layout_height="38dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="6dp"
-                        android:background="@color/monolith_accent"
+                        android:background="@color/suite_accent"
                         android:text="@string/auto_preset_recommended"
-                        android:textColor="@color/monolith_text_primary"
+                        android:textColor="@color/suite_text_primary"
                         android:textAllCaps="false"
                         android:textSize="12sp" />
 
@@ -62,9 +62,9 @@
                         android:layout_height="38dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="6dp"
-                        android:background="@color/monolith_surface_elevated"
+                        android:background="@color/suite_surface_elevated"
                         android:text="@string/auto_preset_gaming"
-                        android:textColor="@color/monolith_text_primary"
+                        android:textColor="@color/suite_text_primary"
                         android:textAllCaps="false"
                         android:textSize="12sp" />
 
@@ -73,9 +73,9 @@
                         android:layout_width="0dp"
                         android:layout_height="38dp"
                         android:layout_weight="1"
-                        android:background="@color/monolith_surface_elevated"
+                        android:background="@color/suite_surface_elevated"
                         android:text="@string/auto_preset_compat"
-                        android:textColor="@color/monolith_text_primary"
+                        android:textColor="@color/suite_text_primary"
                         android:textAllCaps="false"
                         android:textSize="12sp" />
                 </LinearLayout>

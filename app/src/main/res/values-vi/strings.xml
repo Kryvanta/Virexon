@@ -778,4 +778,22 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="diagnostics_copied">Đã sao chép diagnostics.</string>
     <string name="report_bug_github">Báo bug trên GitHub</string>
     <string name="vm_laptop_qr_hint">Quét bằng camera điện thoại hoặc laptop để mở hub máy ảo</string>
+    <string name="tab_machines">Máy ảo</string>
+    <string name="tab_get_os">Tải OS</string>
+    <string name="tab_config">Cấu hình</string>
+    <string name="sub_tab_vm">Windows VM</string>
+    <string name="sub_tab_containers">Containers</string>
+    <string name="sub_tab_shortcuts">Lối tắt</string>
+    <string name="sub_tab_packages">Gói cài đặt</string>
+    <string name="sub_tab_drivers">Driver GPU</string>
+    <string name="sub_tab_settings">Cài đặt</string>
+    <string name="sub_tab_tools">Hệ thống</string>
+    <string name="sub_tab_windows">Windows</string>
+    <string name="get_os_win_section">Bộ cài Windows ARM64</string>
+    <string name="get_os_win_cta">Tạo hoặc gắn máy ảo Windows</string>
+    <string name="get_os_win_official_btn">Tải ISO Windows ARM64 chính thức</string>
+    <string name="get_os_win11_sub">24H2 - arm64-v8a - ISO hoặc VHDX chính thức</string>
+    <string name="get_os_win10_sub">22H2 - arm64-v8a - Bản ARM64 nhẹ hơn</string>
+    <string name="get_os_virtio_sub">virtio-win.iso - Driver mạng, VirtIO GPU &amp; ổ đĩa</string>
+    <string name="get_os_uefi_sub">ARM64 UEFI - Khởi động file .iso hoặc .vhdx có sẵn</string>
 </resources>

@@ -15,7 +15,7 @@
         android:layout_marginRight="16dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
-        app:tint="@color/monolith_accent"
+        app:tint="@color/suite_accent"
         android:src="@drawable/icon_save" /> <!-- Update this to your save icon -->
 
     <!-- Vertical LinearLayout to hold the title and subtext -->
@@ -33,7 +33,7 @@
             android:maxLines="1"
             android:textSize="16sp"
             android:textStyle="bold"
-            android:textColor="@color/monolith_text_primary"/>
+            android:textColor="@color/suite_text_primary"/>
 
         <TextView
             android:id="@+id/TVContainerName"

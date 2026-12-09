@@ -30,8 +30,8 @@
         <TextView
             android:id="@+id/TVEnvironmentVariables"
             style="@style/FieldSetLabel"
-            android:background="@color/monolith_surface"
-            android:textColor="@color/monolith_text_muted"
+            android:background="@color/suite_surface"
+            android:textColor="@color/suite_text_muted"
             android:text="@string/environment_variables" />
     </FrameLayout>
 </LinearLayout>

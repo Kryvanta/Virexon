@@ -10,7 +10,24 @@ import java.util.Locale;
  */
 public final class QemuCommandBuilder {
 
+    public static final int DEFAULT_TCG_TB_SIZE_MB = 384;
+
     private QemuCommandBuilder() {}
+
+    public static int computeRecommendedTbSizeMb(long hostTotalRamBytes, int vmRamMb) {
+        if (hostTotalRamBytes <= 0L) {
+            return vmRamMb >= 4096 ? 384 : 256;
+        }
+        long hostRamMb = hostTotalRamBytes / (1024L * 1024L);
+        long headroomMb = hostRamMb - vmRamMb;
+        if (hostRamMb >= 10240 && headroomMb >= 3072) {
+            return 512;
+        }
+        if (hostRamMb >= 6144 && headroomMb >= 2048) {
+            return 384;
+        }
+        return 256;
+    }
 
     public static List<String> buildArguments(
             WindowsVmConfig config,
@@ -45,6 +62,22 @@ public final class QemuCommandBuilder {
             String audioSocketPath,
             int qmpPort
     ) {
+        return buildArguments(config, mode, qemuBinaryPath, shareQemuDirPath, edk2CodePath, serialLogPath,
+                audioSocketPath, qmpPort, DEFAULT_TCG_TB_SIZE_MB);
+    }
+
+    public static List<String> buildArguments(
+            WindowsVmConfig config,
+            VirexonVirtualizationProbe.AccelMode mode,
+            String qemuBinaryPath,
+            String shareQemuDirPath,
+            String edk2CodePath,
+            String serialLogPath,
+            String audioSocketPath,
+            int qmpPort,
+            int tcgTbSizeMb
+    ) {
+        int tbSizeMb = Math.max(128, Math.min(512, tcgTbSizeMb));
         List<String> args = new ArrayList<>();
         args.add(qemuBinaryPath);
         if (shareQemuDirPath != null && !shareQemuDirPath.isEmpty()) {
@@ -63,15 +96,18 @@ public final class QemuCommandBuilder {
             args.add("-machine");
             args.add("virt,gic-version=3,highmem=on");
             args.add("-accel");
-            args.add("tcg,thread=multi,tb-size=256");
+            args.add("tcg,thread=multi,tb-size=" + tbSizeMb);
             args.add("-cpu");
-            args.add("max,pauth-impdef=on");
+            args.add("max,pauth=off,sve=off,sme=off");
         }
 
+        int cores = Math.max(1, config.cpuCores);
         args.add("-m");
         args.add(String.valueOf(Math.max(1024, config.ramMb)));
         args.add("-smp");
-        args.add(String.valueOf(Math.max(1, config.cpuCores)));
+        args.add("cpus=" + cores + ",sockets=1,cores=" + cores + ",threads=1");
+        args.add("-rtc");
+        args.add("base=localtime,clock=host");
 
         args.add("-drive");
         args.add("if=pflash,format=raw,readonly=on,file=" + escapeQemuOptValue(edk2CodePath));
@@ -86,7 +122,7 @@ public final class QemuCommandBuilder {
             args.add("virtio-gpu-pci");
         }
         args.add("-device");
-        args.add("qemu-xhci,id=xhci,p2=8,p3=8");
+        args.add("qemu-xhci,id=xhci,p2=4,p3=4");
         args.add("-device");
         args.add("usb-kbd");
         args.add("-device");
@@ -96,8 +132,13 @@ public final class QemuCommandBuilder {
 
         if (config.diskPath != null && !config.diskPath.trim().isEmpty()) {
             String fmt = inferDiskFormat(config.diskPath);
+            String diskDriveOpt = "if=none,id=hd0,file=" + escapeQemuOptValue(config.diskPath)
+                    + ",format=" + fmt + ",cache=writeback,aio=threads";
+            if ("qcow2".equals(fmt)) {
+                diskDriveOpt += ",l2-cache-size=8M,discard=unmap";
+            }
             args.add("-drive");
-            args.add("if=none,id=hd0,file=" + escapeQemuOptValue(config.diskPath) + ",format=" + fmt + ",cache=writeback,aio=threads");
+            args.add(diskDriveOpt);
             args.add("-device");
             args.add("nvme,id=nvme0,serial=virexon0");
             args.add("-device");
@@ -147,11 +188,11 @@ public final class QemuCommandBuilder {
 
         if (config.enableAudio && audioSocketPath != null && !audioSocketPath.trim().isEmpty()) {
             args.add("-audiodev");
-            args.add("pa,id=snd0,server=unix:" + audioSocketPath.trim());
+            args.add("pa,id=snd0,server=unix:" + audioSocketPath.trim() + ",out.buffer-length=40000");
             args.add("-device");
             args.add("intel-hda");
             args.add("-device");
-            args.add("hda-duplex,audiodev=snd0");
+            args.add("hda-output,audiodev=snd0");
         }
 
         int vncDisplay = Math.max(0, config.vncPort - 5900);

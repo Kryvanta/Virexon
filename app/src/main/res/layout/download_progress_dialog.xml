@@ -36,9 +36,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    app:indicatorColor="@color/monolith_accent"
+                    app:indicatorColor="@color/suite_accent"
                     app:indicatorSize="60dp"
-                    app:trackColor="@color/monolith_surface_interactive"
+                    app:trackColor="@color/suite_surface_interactive"
                     app:trackThickness="8dp" />
 
                 <TextView
@@ -47,7 +47,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:fontFamily="monospace"
-                    android:textColor="@color/monolith_text_primary"
+                    android:textColor="@color/suite_text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </FrameLayout>
@@ -57,7 +57,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/downloading_file"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>

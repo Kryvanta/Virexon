@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/monolith_surface">
+    android:background="@color/suite_surface">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,7 +15,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/name"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <EditText
@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_os_preset"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <Spinner
@@ -46,7 +46,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_accel_mode"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <Spinner
@@ -72,7 +72,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="4dp"
                     android:text="@string/vm_ram_label"
-                    android:textColor="@color/monolith_text_muted"
+                    android:textColor="@color/suite_text_muted"
                     android:textSize="12sp" />
 
                 <Spinner
@@ -93,7 +93,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="4dp"
                     android:text="@string/vm_cpu_label"
-                    android:textColor="@color/monolith_text_muted"
+                    android:textColor="@color/suite_text_muted"
                     android:textSize="12sp" />
 
                 <Spinner
@@ -109,7 +109,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_disk_size_label"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <Spinner
@@ -123,7 +123,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_iso_path"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <LinearLayout
@@ -156,7 +156,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_secondary_iso_label"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <LinearLayout
@@ -197,7 +197,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_existing_disk_optional"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <EditText
@@ -214,7 +214,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_shared_folder_label"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <EditText
@@ -231,7 +231,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
             android:text="@string/vm_extra_qemu_args"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <EditText

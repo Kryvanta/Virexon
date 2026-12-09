@@ -164,11 +164,20 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     private volatile boolean surfaceReady = false;
     private volatile boolean directTouchMode = false;
     private Bitmap framebufferBitmap;
-    private int fbWidth = 0;
-    private int fbHeight = 0;
+    private volatile int fbWidth = 0;
+    private volatile int fbHeight = 0;
     private final Rect srcRect = new Rect();
     private final RectF dstRect = new RectF();
-    private final Object renderLock = new Object();
+    private final Object pixelLock = new Object();
+    private final Object bitmapLock = new Object();
+    private int[] latestPixels = new int[0];
+    private int latestWidth = 0;
+    private int latestHeight = 0;
+    private int dirtyMinX = Integer.MAX_VALUE;
+    private int dirtyMinY = Integer.MAX_VALUE;
+    private int dirtyMaxX = 0;
+    private int dirtyMaxY = 0;
+    private boolean hasDirtyPixels = false;
 
     private float cursorX = 400f;
     private float cursorY = 300f;
@@ -693,7 +702,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 v.setPressed(true);
-                v.setBackgroundResource(R.drawable.monolith_primary_btn_bg);
+                v.setBackgroundResource(R.drawable.suite_primary_btn_bg);
                 trackpadButtonMask |= rfbMaskBit;
                 if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
                     vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
@@ -702,7 +711,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 v.setPressed(false);
-                v.setBackgroundResource(R.drawable.monolith_item_bg);
+                v.setBackgroundResource(R.drawable.suite_item_bg);
                 trackpadButtonMask &= ~rfbMaskBit;
                 if (vncClient != null && fbWidth > 0 && fbHeight > 0) {
                     vncClient.sendPointerEvent(trackpadButtonMask, Math.round(cursorX), Math.round(cursorY));
@@ -930,34 +939,46 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
     }
 
     private void renderFrame(int[] pixels, int width, int height, int dirtyX, int dirtyY, int dirtyW, int dirtyH) {
-        if (shuttingDown.get() || width <= 0 || height <= 0) return;
-        synchronized (renderLock) {
-            boolean resized = framebufferBitmap == null || fbWidth != width || fbHeight != height;
+        if (shuttingDown.get() || pixels == null || width <= 0 || height <= 0) return;
+        int needed = width * height;
+        if (pixels.length < needed) return;
+        synchronized (pixelLock) {
+            boolean resized = latestWidth != width || latestHeight != height || latestPixels.length != needed;
             if (resized) {
-                if (framebufferBitmap != null && !framebufferBitmap.isRecycled()) {
-                    framebufferBitmap.recycle();
-                }
-                framebufferBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                fbWidth = width;
-                fbHeight = height;
-                activeFbWidth = width;
-                activeFbHeight = height;
-                framebufferBitmap.setPixels(pixels, 0, width, 0, 0, width, height);
-                VmLaptopWebServer web = laptopWebServer;
-                if (web != null) {
-                    web.notifyFramebufferSize(width, height);
-                }
-                runOnUiThread(() -> {
-                    bootOverlay.setVisibility(View.GONE);
-                    updateTelemetryBadge();
-                });
+                latestPixels = new int[needed];
+                latestWidth = width;
+                latestHeight = height;
+                System.arraycopy(pixels, 0, latestPixels, 0, needed);
+                dirtyMinX = 0;
+                dirtyMinY = 0;
+                dirtyMaxX = width;
+                dirtyMaxY = height;
+                hasDirtyPixels = true;
             } else {
                 int cx = Math.max(0, Math.min(width - 1, dirtyX));
                 int cy = Math.max(0, Math.min(height - 1, dirtyY));
                 int cw = Math.max(0, Math.min(width - cx, dirtyW));
                 int ch = Math.max(0, Math.min(height - cy, dirtyH));
-                if (cw > 0 && ch > 0) {
-                    framebufferBitmap.setPixels(pixels, cy * width + cx, width, cx, cy, cw, ch);
+                if (cw <= 0 || ch <= 0) return;
+                if (cx == 0 && cw == width) {
+                    System.arraycopy(pixels, cy * width, latestPixels, cy * width, ch * width);
+                } else {
+                    for (int row = 0; row < ch; row++) {
+                        int off = (cy + row) * width + cx;
+                        System.arraycopy(pixels, off, latestPixels, off, cw);
+                    }
+                }
+                if (!hasDirtyPixels) {
+                    dirtyMinX = cx;
+                    dirtyMinY = cy;
+                    dirtyMaxX = cx + cw;
+                    dirtyMaxY = cy + ch;
+                    hasDirtyPixels = true;
+                } else {
+                    dirtyMinX = Math.min(dirtyMinX, cx);
+                    dirtyMinY = Math.min(dirtyMinY, cy);
+                    dirtyMaxX = Math.max(dirtyMaxX, cx + cw);
+                    dirtyMaxY = Math.max(dirtyMaxY, cy + ch);
                 }
             }
         }
@@ -982,9 +1003,67 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             long nowMs = System.currentTimeMillis();
             boolean drawLocal = surfaceReady && surfaceView != null && !extReady;
 
-            synchronized (renderLock) {
+            boolean notifyResized = false;
+            int notifyW = 0;
+            int notifyH = 0;
+
+            synchronized (bitmapLock) {
+                synchronized (pixelLock) {
+                    if (latestWidth > 0 && latestHeight > 0 && latestPixels.length >= latestWidth * latestHeight) {
+                        boolean resized = framebufferBitmap == null
+                                || framebufferBitmap.isRecycled()
+                                || fbWidth != latestWidth
+                                || fbHeight != latestHeight;
+                        if (resized) {
+                            if (framebufferBitmap != null && !framebufferBitmap.isRecycled()) {
+                                framebufferBitmap.recycle();
+                            }
+                            framebufferBitmap = Bitmap.createBitmap(latestWidth, latestHeight, Bitmap.Config.ARGB_8888);
+                            framebufferBitmap.setHasAlpha(false);
+                            fbWidth = latestWidth;
+                            fbHeight = latestHeight;
+                            activeFbWidth = latestWidth;
+                            activeFbHeight = latestHeight;
+                            framebufferBitmap.setPixels(latestPixels, 0, latestWidth, 0, 0, latestWidth, latestHeight);
+                            hasDirtyPixels = false;
+                            dirtyMinX = Integer.MAX_VALUE;
+                            dirtyMinY = Integer.MAX_VALUE;
+                            dirtyMaxX = 0;
+                            dirtyMaxY = 0;
+                            notifyResized = true;
+                            notifyW = latestWidth;
+                            notifyH = latestHeight;
+                        } else if (hasDirtyPixels) {
+                            int cx = Math.max(0, Math.min(latestWidth - 1, dirtyMinX));
+                            int cy = Math.max(0, Math.min(latestHeight - 1, dirtyMinY));
+                            int cw = Math.max(0, Math.min(latestWidth, dirtyMaxX) - cx);
+                            int ch = Math.max(0, Math.min(latestHeight, dirtyMaxY) - cy);
+                            if (cw > 0 && ch > 0) {
+                                framebufferBitmap.setPixels(latestPixels, cy * latestWidth + cx, latestWidth, cx, cy, cw, ch);
+                            }
+                            hasDirtyPixels = false;
+                            dirtyMinX = Integer.MAX_VALUE;
+                            dirtyMinY = Integer.MAX_VALUE;
+                            dirtyMaxX = 0;
+                            dirtyMaxY = 0;
+                        }
+                    }
+                }
+
                 if (framebufferBitmap == null || framebufferBitmap.isRecycled()) {
                     continue;
+                }
+                if (notifyResized) {
+                    VmLaptopWebServer webResize = laptopWebServer;
+                    if (webResize != null) {
+                        webResize.notifyFramebufferSize(notifyW, notifyH);
+                    }
+                    runOnUiThread(() -> {
+                        if (!shuttingDown.get()) {
+                            bootOverlay.setVisibility(View.GONE);
+                            updateTelemetryBadge();
+                        }
+                    });
                 }
                 if (extReady) {
                     pres.drawBitmap(framebufferBitmap, drawPaint);
@@ -1170,7 +1249,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                 hintView.setText(R.string.vm_laptop_qr_hint);
                 hintView.setTextSize(12f);
                 hintView.setGravity(Gravity.CENTER);
-                hintView.setTextColor(getColor(R.color.monolith_text_muted));
+                hintView.setTextColor(getColor(R.color.suite_text_muted));
                 LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 hintLp.bottomMargin = Math.round(12f * density);
@@ -1180,7 +1259,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             TextView msgView = new TextView(this);
             msgView.setText(msg);
             msgView.setTextSize(14f);
-            msgView.setTextColor(getColor(R.color.monolith_text_primary));
+            msgView.setTextColor(getColor(R.color.suite_text_primary));
             content.addView(msgView, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -1243,8 +1322,8 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         boolean laptopOn = laptopWebServer != null && laptopWebServer.isRunning();
         boolean presActive = externalPresentation != null;
         boolean extActive = presActive || laptopOn;
-        btDisplayOut.setBackgroundResource(extActive ? R.drawable.monolith_pill_ready : R.drawable.monolith_item_bg);
-        btDisplayOut.setTextColor(getColor(extActive ? R.color.monolith_success : R.color.monolith_text_primary));
+        btDisplayOut.setBackgroundResource(extActive ? R.drawable.suite_pill_ready : R.drawable.suite_item_bg);
+        btDisplayOut.setTextColor(getColor(extActive ? R.color.suite_success : R.color.suite_text_primary));
         if (btTouchMode != null) {
             btTouchMode.setVisibility(presActive ? View.GONE : View.VISIBLE);
         }
@@ -1470,7 +1549,7 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         } else if (snap.thermalLevel == VirexonTelemetry.ThermalLevel.WARM) {
             tvAccelStatus.setTextColor(Color.parseColor("#F59E0B"));
         } else {
-            tvAccelStatus.setTextColor(getResources().getColor(R.color.monolith_success, null));
+            tvAccelStatus.setTextColor(getResources().getColor(R.color.suite_success, null));
         }
     }
 
@@ -1487,11 +1566,17 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
         if (surfaceView != null) {
             surfaceView.getHolder().removeCallback(this);
         }
-        synchronized (renderLock) {
+        synchronized (bitmapLock) {
             if (framebufferBitmap != null && !framebufferBitmap.isRecycled()) {
                 framebufferBitmap.recycle();
             }
             framebufferBitmap = null;
+        }
+        synchronized (pixelLock) {
+            latestPixels = new int[0];
+            latestWidth = 0;
+            latestHeight = 0;
+            hasDirtyPixels = false;
         }
         dismissExternalPresentation();
         ExternalDisplayHelper.unregisterListener(this, displayListener);

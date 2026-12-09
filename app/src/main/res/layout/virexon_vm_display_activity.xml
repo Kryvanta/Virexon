@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/monolith_bg"
+    android:background="@color/suite_bg"
     android:keepScreenOn="true">
 
     <SurfaceView
@@ -17,7 +17,7 @@
         android:id="@+id/LLVmExternalTrackpad"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/monolith_bg"
+        android:background="@color/suite_bg"
         android:clickable="true"
         android:focusable="false"
         android:orientation="vertical"
@@ -30,7 +30,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/monolith_card_bg"
+            android:background="@drawable/suite_card_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
@@ -42,7 +42,7 @@
                 android:layout_width="8dp"
                 android:layout_height="8dp"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/monolith_pill_ready" />
+                android:background="@drawable/suite_pill_ready" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -56,7 +56,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/monolith_accent_bright"
+                    android:textColor="@color/suite_accent_bright"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -65,7 +65,7 @@
                     android:layout_height="wrap_content"
                     android:maxLines="1"
                     android:text="@string/vm_trackpad_mode_badge"
-                    android:textColor="@color/monolith_text_muted"
+                    android:textColor="@color/suite_text_muted"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -74,14 +74,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/keyboard"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -89,14 +89,14 @@
                 android:id="@+id/BTVmTrackpadPhoneScreen"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
-                android:background="@drawable/monolith_secondary_btn_bg"
+                android:background="@drawable/suite_secondary_btn_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/vm_trackpad_use_phone_screen"
-                android:textColor="@color/monolith_accent_bright"
+                android:textColor="@color/suite_accent_bright"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -107,7 +107,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginBottom="10dp"
             android:layout_weight="1"
-            android:background="@drawable/monolith_card_bg">
+            android:background="@drawable/suite_card_bg">
 
             <dev.kryvanta.virexon.display.VmExternalTrackpadView
                 android:id="@+id/VTVmTrackpad"
@@ -123,7 +123,7 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="12dp"
                 android:text="@string/vm_trackpad_gestures"
-                android:textColor="@color/monolith_text_subtle"
+                android:textColor="@color/suite_text_subtle"
                 android:textSize="11sp" />
         </FrameLayout>
 
@@ -138,12 +138,12 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/vm_trackpad_btn_left"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -152,12 +152,12 @@
                 android:layout_width="72dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/vm_trackpad_btn_middle"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -166,12 +166,12 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/vm_trackpad_btn_right"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -183,7 +183,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:background="@drawable/monolith_card_bg"
+        android:background="@drawable/suite_card_bg"
         android:gravity="center"
         android:minWidth="260dp"
         android:orientation="vertical"
@@ -193,7 +193,7 @@
             android:id="@+id/PBVmBoot"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:indeterminateTint="@color/monolith_accent" />
+            android:indeterminateTint="@color/suite_accent" />
 
         <TextView
             android:id="@+id/TVVmBootStatus"
@@ -202,7 +202,7 @@
             android:layout_marginTop="12dp"
             android:gravity="center"
             android:text="@string/vm_booting_uefi"
-            android:textColor="@color/monolith_text_primary"
+            android:textColor="@color/suite_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -212,7 +212,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -228,7 +228,7 @@
             android:id="@+id/LLVmQuickBar"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:background="@drawable/monolith_card_bg"
+            android:background="@drawable/suite_card_bg"
             android:elevation="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -240,12 +240,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="26dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_pill_ready"
+                android:background="@drawable/suite_pill_ready"
                 android:gravity="center"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="QEMU"
-                android:textColor="@color/monolith_success"
+                android:textColor="@color/suite_success"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -254,14 +254,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/keyboard"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -270,14 +270,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/quick_touchpad"
-                android:textColor="@color/monolith_accent_bright"
+                android:textColor="@color/suite_accent_bright"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -286,14 +286,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/vm_display_out_short"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -302,14 +302,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/vm_special_keys"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -318,28 +318,28 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/monolith_item_bg"
+                android:background="@drawable/suite_item_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="@string/quick_hide"
-                android:textColor="@color/monolith_text_muted"
+                android:textColor="@color/suite_text_muted"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/BTVmStop"
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
-                android:background="@drawable/monolith_primary_btn_bg"
+                android:background="@drawable/suite_primary_btn_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:text="@string/vm_stop_short"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -352,7 +352,7 @@
         android:layout_gravity="top|end"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="10dp"
-        android:background="@drawable/monolith_card_bg"
+        android:background="@drawable/suite_card_bg"
         android:clickable="true"
         android:elevation="8dp"
         android:focusable="true"
@@ -360,7 +360,7 @@
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
         android:text="@string/quick_controls_pill"
-        android:textColor="@color/monolith_accent_bright"
+        android:textColor="@color/suite_accent_bright"
         android:textSize="11sp"
         android:textStyle="bold"
         android:visibility="gone" />

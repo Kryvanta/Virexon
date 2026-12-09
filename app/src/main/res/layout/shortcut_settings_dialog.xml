@@ -360,8 +360,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/directx" />
             </FrameLayout>
 
@@ -376,8 +376,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/general" />
             </FrameLayout>
         </LinearLayout>
@@ -456,8 +456,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/box86_box64" />
             </FrameLayout>
             
@@ -511,8 +511,8 @@
                     
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/fexcore_config" />
                     
             </FrameLayout>
@@ -590,8 +590,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/input_controls" />
             </FrameLayout>
 
@@ -608,7 +608,7 @@
 
 
 
-                    android:textColor="@color/monolith_text_muted"-->
+                    android:textColor="@color/suite_text_muted"-->
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -655,8 +655,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/system" />
             </FrameLayout>
 
@@ -742,8 +742,8 @@
 
                 <TextView
                     style="@style/FieldSetLabel"
-                    android:background="@color/monolith_surface"
-                    android:textColor="@color/monolith_text_muted"
+                    android:background="@color/suite_surface"
+                    android:textColor="@color/suite_text_muted"
                     android:text="@string/vkbasalt" />
             </FrameLayout>
 

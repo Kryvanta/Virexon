@@ -4,18 +4,18 @@
     android:id="@+id/LLMainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/monolith_bg"
+    android:background="@color/suite_bg"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="?actionBarSize"
-        android:background="@color/monolith_bg"
+        android:background="@color/suite_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="4dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp">
 
         <ImageView
             android:id="@+id/FLBrandBadge"
@@ -23,24 +23,88 @@
             android:layout_height="24dp"
             android:layout_marginEnd="10dp"
             android:contentDescription="@string/app_name"
-            android:src="@drawable/monolith_mark_badge" />
+            android:src="@drawable/suite_mark_badge" />
 
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/Toolbar"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@color/monolith_bg"
+            android:background="@color/suite_bg"
+            app:contentInsetLeft="0dp"
+            app:contentInsetStart="0dp"
             app:contentInsetStartWithNavigation="0dp"
             app:title="@string/app_name"
-            app:titleTextAppearance="@style/TextAppearance.AppCompat.Medium"
-            app:titleTextColor="@color/monolith_text_primary" />
+            app:titleTextAppearance="@style/VirexonHeaderTitle"
+            app:titleTextColor="@color/suite_text_primary" />
     </LinearLayout>
 
-    <View
+    <LinearLayout
+        android:id="@+id/LLSubTabBar"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/monolith_divider" />
+        android:layout_height="40dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/suite_segmented_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="3dp">
+
+        <TextView
+            android:id="@+id/SubTab1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/sub_tab_vm"
+            android:textColor="@color/suite_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/SubTab2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/sub_tab_containers"
+            android:textColor="@color/suite_text_muted"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/SubTab3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/sub_tab_shortcuts"
+            android:textColor="@color/suite_text_muted"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/LLUpdateBanner"
@@ -49,7 +113,7 @@
         android:layout_marginStart="12dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="12dp"
-        android:background="@drawable/monolith_card_bg"
+        android:background="@drawable/suite_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:padding="12dp"
@@ -65,7 +129,7 @@
                 android:id="@+id/TVUpdateBannerTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -74,7 +138,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="@color/monolith_text_muted"
+                android:textColor="@color/suite_text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -83,7 +147,7 @@
             android:layout_width="wrap_content"
             android:layout_height="34dp"
             android:layout_marginStart="8dp"
-            android:backgroundTint="@color/monolith_accent"
+            android:backgroundTint="@color/suite_accent"
             android:minWidth="0dp"
             android:paddingStart="12dp"
             android:paddingTop="4dp"
@@ -91,7 +155,7 @@
             android:paddingBottom="4dp"
             android:text="@string/update_action"
             android:textAllCaps="false"
-            android:textColor="@color/monolith_text_primary"
+            android:textColor="@color/suite_text_primary"
             android:textSize="12sp" />
 
         <TextView
@@ -106,7 +170,7 @@
             android:paddingEnd="8dp"
             android:paddingBottom="4dp"
             android:text="x"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -116,150 +180,132 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/monolith_bg" />
+        android:background="@color/suite_bg" />
 
     <LinearLayout
         android:id="@+id/LLBottomNav"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@drawable/monolith_nav_bar_bg"
+        android:layout_height="60dp"
+        android:background="@drawable/suite_nav_bar_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="0dp"
+        android:paddingTop="1dp"
+        android:paddingEnd="0dp"
+        android:paddingBottom="0dp">
 
         <LinearLayout
-            android:id="@+id/NavTabVm"
+            android:id="@+id/NavTabMachines"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
+            android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="8dp">
+
+            <View
+                android:id="@+id/NavIndMachines"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_marginBottom="6dp"
+                android:background="@drawable/suite_nav_indicator" />
 
             <ImageView
-                android:id="@+id/NavIconVm"
+                android:id="@+id/NavIconMachines"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@drawable/ic_virexon_vm"
-                app:tint="@color/monolith_accent_bright" />
+                app:tint="@color/suite_accent_bright" />
 
             <TextView
-                android:id="@+id/NavLabelVm"
+                android:id="@+id/NavLabelMachines"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/nav_tab_vm"
-                android:textColor="@color/monolith_accent_bright"
+                android:text="@string/tab_machines"
+                android:textColor="@color/suite_accent_bright"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/NavTabContainers"
+            android:id="@+id/NavTabGetOs"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
+            android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="8dp">
+
+            <View
+                android:id="@+id/NavIndGetOs"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_marginBottom="6dp"
+                android:background="@drawable/suite_nav_indicator"
+                android:visibility="invisible" />
 
             <ImageView
-                android:id="@+id/NavIconContainers"
+                android:id="@+id/NavIconGetOs"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:src="@drawable/ic_virexon_containers"
-                app:tint="@color/monolith_text_subtle" />
+                android:src="@drawable/ic_virexon_download"
+                app:tint="@color/suite_text_subtle" />
 
             <TextView
-                android:id="@+id/NavLabelContainers"
+                android:id="@+id/NavLabelGetOs"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/nav_tab_containers"
-                android:textColor="@color/monolith_text_subtle"
+                android:text="@string/tab_get_os"
+                android:textColor="@color/suite_text_subtle"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/NavTabShortcuts"
+            android:id="@+id/NavTabConfig"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
+            android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="8dp">
+
+            <View
+                android:id="@+id/NavIndConfig"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_marginBottom="6dp"
+                android:background="@drawable/suite_nav_indicator"
+                android:visibility="invisible" />
 
             <ImageView
-                android:id="@+id/NavIconShortcuts"
+                android:id="@+id/NavIconConfig"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:src="@drawable/ic_virexon_library"
-                app:tint="@color/monolith_text_subtle" />
+                android:src="@drawable/ic_virexon_gear"
+                app:tint="@color/suite_text_subtle" />
 
             <TextView
-                android:id="@+id/NavLabelShortcuts"
+                android:id="@+id/NavLabelConfig"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/nav_tab_library"
-                android:textColor="@color/monolith_text_subtle"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/NavTabTools"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
-
-            <ImageView
-                android:id="@+id/NavIconTools"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:src="@drawable/ic_virexon_tools"
-                app:tint="@color/monolith_text_subtle" />
-
-            <TextView
-                android:id="@+id/NavLabelTools"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/nav_tab_tools"
-                android:textColor="@color/monolith_text_subtle"
+                android:text="@string/tab_config"
+                android:textColor="@color/suite_text_subtle"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>

@@ -46,6 +46,10 @@ public final class WindowsAutounattendGenerator {
                 .append("publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n")
                 .append("      <RunSynchronous>\n");
         appendRunSyncReg(sb, 1, "Bypass Microsoft account requirement during OOBE", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE", "BypassNRO");
+        appendRunSyncRegValue(sb, 2, "Disable Acrylic blur on logon screen", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "DisableAcrylicBackgroundOnLogon", 1);
+        appendRunSyncRegValue(sb, 3, "Disable taskbar widgets feed", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh", "AllowNewsAndInterests", 0);
+        appendRunSyncRegValue(sb, 4, "Disable SysMain background prefetch service", "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SysMain", "Start", 4);
+        appendRunSyncRegValue(sb, 5, "Disable shell transparency effects for default profile", "HKU\\.DEFAULT\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "EnableTransparency", 0);
         sb.append("      </RunSynchronous>\n")
                 .append("    </component>\n")
                 .append("  </settings>\n")
@@ -60,11 +64,22 @@ public final class WindowsAutounattendGenerator {
             String regKey,
             String valueName
     ) {
+        appendRunSyncRegValue(sb, order, description, regKey, valueName, 1);
+    }
+
+    private static void appendRunSyncRegValue(
+            StringBuilder sb,
+            int order,
+            String description,
+            String regKey,
+            String valueName,
+            int dwordValue
+    ) {
         sb.append("        <RunSynchronousCommand wcm:action=\"add\">\n")
                 .append("          <Order>").append(order).append("</Order>\n")
                 .append("          <Description>").append(description).append("</Description>\n")
                 .append("          <Path>reg.exe add \"").append(regKey).append("\" /v ")
-                .append(valueName).append(" /t REG_DWORD /d 1 /f</Path>\n")
+                .append(valueName).append(" /t REG_DWORD /d ").append(dwordValue).append(" /f</Path>\n")
                 .append("        </RunSynchronousCommand>\n");
     }
 

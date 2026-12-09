@@ -1,38 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/suite_bg"
     android:orientation="vertical"
-    android:padding="16dp">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/content_type" />
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:background="@drawable/suite_card_bg"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/content_type"
+            android:textColor="@color/suite_text_muted"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/SContentType"
             style="@style/ComboBox"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
-
+            android:layout_width="match_parent"
+            android:layout_height="44dp" />
     </LinearLayout>
-
-
-    <View style="@style/HorizontalLine" />
 
     <androidx.recyclerview.widget.RecyclerView xmlns:app="http://schemas.android.com/apk/res-auto"
         android:id="@+id/RecyclerView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="12dp"
         android:layout_weight="1"
         android:scrollbars="vertical"
         app:layoutManager="LinearLayoutManager" />
@@ -43,24 +47,21 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
+        android:padding="24dp"
         android:text="@string/no_items_to_display_contents"
-        android:textSize="24sp"
+        android:textColor="@color/suite_text_muted"
+        android:textSize="14sp"
         android:visibility="gone" />
 
-    <View style="@style/HorizontalLine" />
-
-    <LinearLayout
+    <Button
+        android:id="@+id/BTInstallContent"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/BTInstallContent"
-            style="@style/ButtonNeutral"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/install_content" />
-
-    </LinearLayout>
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/suite_primary_btn_bg"
+        android:text="@string/install_content"
+        android:textAllCaps="false"
+        android:textColor="@color/suite_text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 </LinearLayout>

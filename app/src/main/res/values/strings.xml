@@ -785,4 +785,22 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="diagnostics_copied">Diagnostic report copied.</string>
     <string name="report_bug_github">Report a bug on GitHub</string>
     <string name="vm_laptop_qr_hint">Scan with a phone or laptop camera to open the VM hub</string>
+    <string name="tab_machines">Machines</string>
+    <string name="tab_get_os">Get OS</string>
+    <string name="tab_config">Config</string>
+    <string name="sub_tab_vm">Windows VM</string>
+    <string name="sub_tab_containers">Containers</string>
+    <string name="sub_tab_shortcuts">Shortcuts</string>
+    <string name="sub_tab_packages">Packages</string>
+    <string name="sub_tab_drivers">GPU Drivers</string>
+    <string name="sub_tab_settings">Settings</string>
+    <string name="sub_tab_tools">System</string>
+    <string name="sub_tab_windows">Windows</string>
+    <string name="get_os_win_section">Windows ARM64 Images</string>
+    <string name="get_os_win_cta">Create or Attach Windows VM</string>
+    <string name="get_os_win_official_btn">Download Official Windows ARM64 ISO</string>
+    <string name="get_os_win11_sub">24H2 - arm64-v8a - Official ISO or VHDX</string>
+    <string name="get_os_win10_sub">22H2 - arm64-v8a - Lightweight ARM64 build</string>
+    <string name="get_os_virtio_sub">virtio-win.iso - Network, VirtIO GPU &amp; storage drivers</string>
+    <string name="get_os_uefi_sub">ARM64 UEFI - Boot custom local .iso or .vhdx</string>
 </resources>

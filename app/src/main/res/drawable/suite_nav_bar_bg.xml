@@ -2,12 +2,12 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/monolith_border" />
+            <solid android:color="@color/suite_divider" />
         </shape>
     </item>
     <item android:top="1dp">
         <shape android:shape="rectangle">
-            <solid android:color="@color/monolith_surface" />
+            <solid android:color="@color/suite_nav_bg" />
         </shape>
     </item>
 </layer-list>

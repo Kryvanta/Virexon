@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/monolith_bg"
+    android:background="@color/suite_bg"
     android:orientation="vertical"
     android:paddingLeft="16dp"
     android:paddingTop="12dp"
@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
-        android:background="@drawable/monolith_card_bg"
+        android:background="@drawable/suite_card_bg"
         android:orientation="vertical"
         android:padding="16dp">
 
@@ -33,7 +33,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Android ARM64"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -41,14 +41,14 @@
                 android:id="@+id/TVHardwareGpuBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/monolith_pill_ready"
+                android:background="@drawable/suite_pill_ready"
                 android:fontFamily="monospace"
                 android:paddingLeft="10dp"
                 android:paddingTop="4dp"
                 android:paddingRight="10dp"
                 android:paddingBottom="4dp"
                 android:text="Turnip"
-                android:textColor="@color/monolith_success"
+                android:textColor="@color/suite_success"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:fontFamily="monospace"
-            android:textColor="@color/monolith_text_muted"
+            android:textColor="@color/suite_text_muted"
             android:textSize="12sp" />
 
         <TextView
@@ -66,12 +66,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/monolith_pill_ready"
+            android:background="@drawable/suite_pill_ready"
             android:paddingStart="10dp"
             android:paddingTop="4dp"
             android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:textColor="@color/monolith_success"
+            android:textColor="@color/suite_success"
             android:textSize="11sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -91,7 +91,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:textColor="@color/monolith_text_muted"
+                android:textColor="@color/suite_text_muted"
                 android:textSize="11sp" />
 
             <TextView
@@ -99,7 +99,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/monolith_pill_neutral"
+                android:background="@drawable/suite_pill_neutral"
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingLeft="10dp"
@@ -107,7 +107,7 @@
                 android:paddingRight="10dp"
                 android:paddingBottom="5dp"
                 android:text="@string/perf_balanced"
-                android:textColor="@color/monolith_accent_bright"
+                android:textColor="@color/suite_accent_bright"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -115,7 +115,7 @@
                 android:id="@+id/BTContainerClearShaders"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/monolith_pill_neutral"
+                android:background="@drawable/suite_pill_neutral"
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingLeft="10dp"
@@ -123,7 +123,7 @@
                 android:paddingRight="10dp"
                 android:paddingBottom="5dp"
                 android:text="@string/clear_shader_cache_button"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -148,7 +148,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:background="@drawable/monolith_card_bg"
+            android:background="@drawable/suite_card_bg"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:padding="24dp"
@@ -160,7 +160,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="@string/no_items_to_display_containers"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -170,7 +170,7 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="@string/empty_container_hint"
-                android:textColor="@color/monolith_text_muted"
+                android:textColor="@color/suite_text_muted"
                 android:textSize="13sp" />
 
             <Button

@@ -19,7 +19,7 @@
             android:layout_height="36dp"
             android:src="@drawable/icon_gamepad"
             android:layout_marginRight="8dp"
-            app:tint="@color/monolith_accent" />
+            app:tint="@color/suite_accent" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -31,7 +31,7 @@
                 android:id="@+id/TVTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:maxLines="1"
                 android:ellipsize="end" />
 

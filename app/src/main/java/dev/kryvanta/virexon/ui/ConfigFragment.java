@@ -1,5 +1,15 @@
 // Virexon. SPDX-License-Identifier: AGPL-3.0-or-later
-package com.winlator.cmod;
+package dev.kryvanta.virexon.ui;
+
+import com.winlator.cmod.AdrenotoolsFragment;
+import com.winlator.cmod.Box86_64RCFragment;
+import com.winlator.cmod.BuildConfig;
+import com.winlator.cmod.ContentsFragment;
+import com.winlator.cmod.InputControlsFragment;
+import com.winlator.cmod.MainActivity;
+import com.winlator.cmod.R;
+import com.winlator.cmod.SavesFragment;
+import com.winlator.cmod.SettingsFragment;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -36,9 +46,9 @@ import dev.kryvanta.virexon.vm.VirexonVirtualizationProbe;
 import dev.kryvanta.virexon.vm.WindowsVmManager;
 
 /**
- * Pure-Dark Monolith System and Tools Hub replacing the legacy navigation drawer.
+ * Pure-Dark Kryvanta Suite Config and Tools Hub replacing the legacy navigation drawer.
  */
-public class VirexonToolsFragment extends Fragment {
+public class ConfigFragment extends Fragment {
 
     private TextView tvDeviceSummary;
     private TextView tvVersion;
@@ -58,7 +68,7 @@ public class VirexonToolsFragment extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View root = inflater.inflate(R.layout.virexon_tools_fragment, container, false);
+        View root = inflater.inflate(R.layout.suite_config_fragment, container, false);
         tvDeviceSummary = root.findViewById(R.id.TVToolsDeviceSummary);
         tvVersion = root.findViewById(R.id.TVToolsVersion);
         tvPrivilegeSummary = root.findViewById(R.id.TVToolsPrivilegeSummary);
@@ -160,12 +170,12 @@ public class VirexonToolsFragment extends Fragment {
             Display.Mode mode = ext.getMode();
             String res = mode != null ? (mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight()) : ext.getName();
             tvDisplaySummary.setText(getString(R.string.vm_external_status_connected, res));
-            tvDisplaySummary.setBackgroundResource(R.drawable.monolith_pill_ready);
-            tvDisplaySummary.setTextColor(ctx.getColor(R.color.monolith_success));
+            tvDisplaySummary.setBackgroundResource(R.drawable.suite_pill_ready);
+            tvDisplaySummary.setTextColor(ctx.getColor(R.color.suite_success));
         } else {
             tvDisplaySummary.setText(R.string.vm_external_status_disconnected);
-            tvDisplaySummary.setBackgroundResource(R.drawable.monolith_pill_neutral);
-            tvDisplaySummary.setTextColor(ctx.getColor(R.color.monolith_text_muted));
+            tvDisplaySummary.setBackgroundResource(R.drawable.suite_pill_neutral);
+            tvDisplaySummary.setTextColor(ctx.getColor(R.color.suite_text_muted));
         }
     }
 
@@ -183,7 +193,7 @@ public class VirexonToolsFragment extends Fragment {
                     if (!isAdded() || tvPrivilegeSummary == null) return;
                     tvPrivilegeSummary.setText(getString(R.string.vm_privilege_line, priv.tier.label, priv.phantomDetail));
                     tvPrivilegeSummary.setTextColor(act.getColor(
-                            priv.phantomDisabled ? R.color.monolith_success : R.color.monolith_text_muted));
+                            priv.phantomDisabled ? R.color.suite_success : R.color.suite_text_muted));
                 });
             });
         } catch (RejectedExecutionException ignored) {

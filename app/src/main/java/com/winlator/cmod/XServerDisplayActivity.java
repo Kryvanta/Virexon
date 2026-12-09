@@ -389,9 +389,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         navigationView = findViewById(R.id.NavigationView);
 
         if (isDarkMode) {
-            navigationView.setItemTextColor(ContextCompat.getColorStateList(this, R.color.monolith_text_primary));
-            navigationView.setItemIconTintList(ContextCompat.getColorStateList(this, R.color.monolith_accent));
-            navigationView.setBackgroundResource(R.color.monolith_surface);
+            navigationView.setItemTextColor(ContextCompat.getColorStateList(this, R.color.suite_text_primary));
+            navigationView.setItemIconTintList(ContextCompat.getColorStateList(this, R.color.suite_accent));
+            navigationView.setBackgroundResource(R.color.suite_surface);
         }
 
         enableLogs = preferences.getBoolean("enable_wine_debug", false)

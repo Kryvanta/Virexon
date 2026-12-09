@@ -1,7 +1,12 @@
 // Virexon. SPDX-License-Identifier: AGPL-3.0-or-later
-package com.winlator.cmod;
+package dev.kryvanta.virexon.ui;
+
+import com.winlator.cmod.MainActivity;
+import com.winlator.cmod.R;
+import com.winlator.cmod.VirexonVmDisplayActivity;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -18,6 +23,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.PopupMenu;
@@ -61,20 +67,29 @@ import dev.kryvanta.virexon.vm.WindowsVmConfig;
 import dev.kryvanta.virexon.vm.WindowsVmManager;
 
 /**
- * Pure-Dark Monolith UI for managing Hybrid Root/Non-Root Windows 10/11 ARM64 VMs.
+ * Pure-Dark Kryvanta Suite UI for managing Hybrid Root/Non-Root Windows 10/11 ARM64 VMs.
  */
-public class WindowsVmFragment extends Fragment {
+public class MachinesFragment extends Fragment {
 
     private RecyclerView recyclerView;
     private View emptyStateView;
     private TextView tvDeviceModel;
     private TextView tvAccelBadge;
+    private TextView tvHeroSpecBadge;
+    private TextView tvHeroTitle;
+    private TextView tvHeroSubtitle;
+    private TextView tvStatRam;
+    private TextView tvStatCpu;
+    private TextView tvStatEngine;
+    private View btCreateOrLaunch;
+    private TextView tvCreateOrLaunchLabel;
     private TextView tvVirtDetails;
     private TextView tvPrivilegeStatus;
     private TextView tvExternalDisplay;
     private View llPrivilegeActions;
     private View btGrantShizuku;
     private View btDisablePhantom;
+    private WindowsVmConfig primaryVm;
     private EditText activeIsoEditText;
     private DisplayManager.DisplayListener displayListener;
 
@@ -113,14 +128,27 @@ public class WindowsVmFragment extends Fragment {
         vmManager = new WindowsVmManager(requireContext());
         refreshHardwareProbe();
         loadVmList();
+        Bundle args = getArguments();
+        if (args != null && args.getBoolean("open_create", false)) {
+            args.remove("open_create");
+            showCreateOrEditDialog(null);
+        }
     }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View root = inflater.inflate(R.layout.windows_vm_fragment, container, false);
+        View root = inflater.inflate(R.layout.suite_machines_fragment, container, false);
         tvDeviceModel = root.findViewById(R.id.TVVmDeviceModel);
         tvAccelBadge = root.findViewById(R.id.TVVmAccelBadge);
+        tvHeroSpecBadge = root.findViewById(R.id.TVVmHeroSpecBadge);
+        tvHeroTitle = root.findViewById(R.id.TVVmHeroTitle);
+        tvHeroSubtitle = root.findViewById(R.id.TVVmHeroSubtitle);
+        tvStatRam = root.findViewById(R.id.TVVmStatRam);
+        tvStatCpu = root.findViewById(R.id.TVVmStatCpu);
+        tvStatEngine = root.findViewById(R.id.TVVmStatEngine);
+        btCreateOrLaunch = root.findViewById(R.id.BTCreateFirstVm);
+        tvCreateOrLaunchLabel = root.findViewById(R.id.TVCreateFirstVmLabel);
         tvVirtDetails = root.findViewById(R.id.TVVmVirtDetails);
         tvPrivilegeStatus = root.findViewById(R.id.TVVmPrivilegeStatus);
         tvExternalDisplay = root.findViewById(R.id.TVVmExternalDisplay);
@@ -130,6 +158,23 @@ public class WindowsVmFragment extends Fragment {
         recyclerView = root.findViewById(R.id.RVWindowsVms);
         emptyStateView = root.findViewById(R.id.LLVmEmptyState);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+
+        if (tvStatRam != null) {
+            ActivityManager am = (ActivityManager) requireContext().getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            if (am != null) {
+                am.getMemoryInfo(mi);
+                tvStatRam.setText(String.format(Locale.US, "%.1f GB", mi.totalMem / (1024.0 * 1024.0 * 1024.0)));
+            }
+        }
+        View heroConfig = root.findViewById(R.id.BTVmHeroConfig);
+        if (heroConfig != null) {
+            heroConfig.setOnClickListener(v -> {
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).selectPrimaryTab(MainActivity.TAB_TOOLS_ID);
+                }
+            });
+        }
 
         if (tvExternalDisplay != null) {
             tvExternalDisplay.setOnClickListener(v -> showExternalDisplayInfoDialog());
@@ -156,9 +201,14 @@ public class WindowsVmFragment extends Fragment {
         }
         VirexonPrivilegeManager.setOnPrivilegeChangedListener(this::refreshHardwareProbe);
 
-        View createFirst = root.findViewById(R.id.BTCreateFirstVm);
-        if (createFirst != null) {
-            createFirst.setOnClickListener(v -> showCreateOrEditDialog(null));
+        if (btCreateOrLaunch != null) {
+            btCreateOrLaunch.setOnClickListener(v -> {
+                if (primaryVm != null) {
+                    launchVm(primaryVm);
+                } else {
+                    showCreateOrEditDialog(null);
+                }
+            });
         }
         return root;
     }
@@ -218,6 +268,14 @@ public class WindowsVmFragment extends Fragment {
         emptyStateView = null;
         tvDeviceModel = null;
         tvAccelBadge = null;
+        tvHeroSpecBadge = null;
+        tvHeroTitle = null;
+        tvHeroSubtitle = null;
+        tvStatRam = null;
+        tvStatCpu = null;
+        tvStatEngine = null;
+        btCreateOrLaunch = null;
+        tvCreateOrLaunchLabel = null;
         tvVirtDetails = null;
         tvPrivilegeStatus = null;
         tvExternalDisplay = null;
@@ -276,11 +334,11 @@ public class WindowsVmFragment extends Fragment {
             if (ctx != null) {
                 int colorRes;
                 if (priv.phantomDisabled) {
-                    colorRes = R.color.monolith_success;
+                    colorRes = R.color.suite_success;
                 } else if (priv.tier != VirexonPrivilegeManager.Tier.NONE) {
-                    colorRes = R.color.monolith_warn;
+                    colorRes = R.color.suite_warn;
                 } else {
-                    colorRes = R.color.monolith_text_muted;
+                    colorRes = R.color.suite_text_muted;
                 }
                 tvPrivilegeStatus.setTextColor(ctx.getColor(colorRes));
             }
@@ -302,22 +360,28 @@ public class WindowsVmFragment extends Fragment {
         if (tvDeviceModel != null) {
             tvDeviceModel.setText("QEMU AArch64 - " + probe.cpuCores + " CPU");
         }
+        if (tvStatCpu != null) {
+            tvStatCpu.setText(probe.cpuCores + " cores");
+        }
+        if (tvStatEngine != null) {
+            tvStatEngine.setText(probe.recommendedMode.usesKvm ? "KVM" : "TCG");
+        }
         Context ctx = getContext();
         if (tvAccelBadge != null && ctx != null) {
             tvAccelBadge.setText(probe.recommendedMode.displayLabel);
             tvAccelBadge.setBackgroundResource(probe.recommendedMode.usesKvm || probe.rootAvailable
-                    ? R.drawable.monolith_pill_ready
-                    : R.drawable.monolith_pill_neutral);
+                    ? R.drawable.suite_pill_ready
+                    : R.drawable.suite_pill_neutral);
             tvAccelBadge.setTextColor(ctx.getColor(
                     probe.recommendedMode.usesKvm || probe.rootAvailable
-                            ? R.color.monolith_success
-                            : R.color.monolith_accent_bright));
+                            ? R.color.suite_success
+                            : R.color.suite_accent_bright));
         }
         if (tvVirtDetails != null) {
             String rootLabel = getString(probe.rootAvailable ? R.string.vm_root_yes : R.string.vm_root_no);
             int kvmRes = probe.kvmRootAccessible ? R.string.vm_kvm_ready
                     : (probe.gunyahExists ? R.string.vm_kvm_gunyah : R.string.vm_kvm_unavailable);
-            tvVirtDetails.setText(rootLabel + " - " + getString(kvmRes) + " - " + probe.kernelRelease);
+            tvVirtDetails.setText(rootLabel + " - " + getString(kvmRes));
         }
     }
 
@@ -325,8 +389,24 @@ public class WindowsVmFragment extends Fragment {
         if (vmManager == null || recyclerView == null) return;
         List<WindowsVmConfig> vms = vmManager.listVms();
         recyclerView.setAdapter(new VmAdapter(vms));
+        recyclerView.setVisibility(vms.isEmpty() ? View.GONE : View.VISIBLE);
         if (emptyStateView != null) {
             emptyStateView.setVisibility(vms.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+        primaryVm = vms.isEmpty() ? null : vms.get(0);
+        if (tvHeroTitle != null) {
+            tvHeroTitle.setText(primaryVm != null ? primaryVm.name : getString(R.string.windows_arm_vm));
+        }
+        if (tvHeroSubtitle != null) {
+            tvHeroSubtitle.setText(primaryVm != null
+                    ? (primaryVm.osPreset + " - " + (primaryVm.ramMb / 1024) + " GB - " + primaryVm.cpuCores + " CPUs")
+                    : getString(R.string.vm_empty_title));
+        }
+        if (tvHeroSpecBadge != null) {
+            tvHeroSpecBadge.setText(primaryVm != null ? (primaryVm.diskSizeGb + " GB qcow2") : "UEFI ARM64");
+        }
+        if (tvCreateOrLaunchLabel != null) {
+            tvCreateOrLaunchLabel.setText(primaryVm != null ? R.string.run : R.string.vm_create_button);
         }
     }
 
@@ -598,12 +678,12 @@ public class WindowsVmFragment extends Fragment {
             Display.Mode mode = ext.getMode();
             String res = mode != null ? (mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight()) : ext.getName();
             tvExternalDisplay.setText(getString(R.string.vm_external_status_connected, res));
-            tvExternalDisplay.setBackgroundResource(R.drawable.monolith_pill_ready);
-            tvExternalDisplay.setTextColor(ctx.getColor(R.color.monolith_success));
+            tvExternalDisplay.setBackgroundResource(R.drawable.suite_pill_ready);
+            tvExternalDisplay.setTextColor(ctx.getColor(R.color.suite_success));
         } else {
             tvExternalDisplay.setText(R.string.vm_external_status_disconnected);
-            tvExternalDisplay.setBackgroundResource(R.drawable.monolith_pill_neutral);
-            tvExternalDisplay.setTextColor(ctx.getColor(R.color.monolith_text_muted));
+            tvExternalDisplay.setBackgroundResource(R.drawable.suite_pill_neutral);
+            tvExternalDisplay.setTextColor(ctx.getColor(R.color.suite_text_muted));
         }
     }
 
@@ -903,7 +983,7 @@ public class WindowsVmFragment extends Fragment {
         Context ctx = requireContext();
         EditText input = new EditText(ctx);
         input.setHint("clean-install");
-        input.setTextColor(getResources().getColor(R.color.monolith_text_primary, null));
+        input.setTextColor(getResources().getColor(R.color.suite_text_primary, null));
         new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(R.string.vm_snapshot_create)
                 .setView(input)

@@ -24,13 +24,13 @@
             android:layout_height="44dp"
             android:layout_marginEnd="16dp"
             android:indeterminate="true"
-            android:indeterminateTint="@color/monolith_accent" />
+            android:indeterminateTint="@color/suite_accent" />
 
         <TextView
             android:id="@+id/TextView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/monolith_text_primary"
+            android:textColor="@color/suite_text_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>

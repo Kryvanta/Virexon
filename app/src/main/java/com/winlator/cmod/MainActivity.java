@@ -1,5 +1,9 @@
 package com.winlator.cmod;
 
+import dev.kryvanta.virexon.ui.ConfigFragment;
+import dev.kryvanta.virexon.ui.GetOsFragment;
+import dev.kryvanta.virexon.ui.MachinesFragment;
+
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -72,27 +76,39 @@ public class MainActivity extends AppCompatActivity {
     public static final byte OPEN_FILE_REQUEST_CODE = 2;
     public static final byte EDIT_INPUT_CONTROLS_REQUEST_CODE = 3;
     public static final byte OPEN_DIRECTORY_REQUEST_CODE = 4;
-    private static final int TAB_TOOLS_ID = -1001;
+    public static final int TAB_TOOLS_ID = -1001;
+    public static final int TAB_GET_OS_WINDOWS_ID = -1002;
+    private static final int HUB_MACHINES = 0;
+    private static final int HUB_GET_OS = 1;
+    private static final int HUB_CONFIG = 2;
     private View bottomNav;
     private View brandBadge;
-    private View navTabVm;
-    private View navTabContainers;
-    private View navTabShortcuts;
-    private View navTabTools;
-    private ImageView navIconVm;
-    private ImageView navIconContainers;
-    private ImageView navIconShortcuts;
-    private ImageView navIconTools;
-    private TextView navLabelVm;
-    private TextView navLabelContainers;
-    private TextView navLabelShortcuts;
-    private TextView navLabelTools;
+    private View subTabBar;
+    private TextView subTab1;
+    private TextView subTab2;
+    private TextView subTab3;
+    private View navTabMachines;
+    private View navTabGetOs;
+    private View navTabConfig;
+    private View navIndMachines;
+    private View navIndGetOs;
+    private View navIndConfig;
+    private ImageView navIconMachines;
+    private ImageView navIconGetOs;
+    private ImageView navIconConfig;
+    private TextView navLabelMachines;
+    private TextView navLabelGetOs;
+    private TextView navLabelConfig;
     private View updateBanner;
     private TextView tvUpdateBannerTitle;
     private TextView tvUpdateBannerDetail;
     private Button btUpdateBannerInstall;
     private final VirexonUpdateChecker.Listener updateBannerListener = this::refreshUpdateBanner;
+    private int activeHubTab = HUB_MACHINES;
     private int activePrimaryTabId = R.id.main_menu_windows_vm;
+    private int machinesSubId = R.id.main_menu_windows_vm;
+    private int getOsSubId = TAB_GET_OS_WINDOWS_ID;
+    private int configSubId = TAB_TOOLS_ID;
     public final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
     private boolean editInputControls = false;
     private int selectedProfileId;
@@ -135,8 +151,8 @@ public class MainActivity extends AppCompatActivity {
 
         if (isDarkMode) {
             setTheme(R.style.AppTheme_Dark);
-            getWindow().setStatusBarColor(Color.BLACK);
-            getWindow().setNavigationBarColor(Color.BLACK);
+            getWindow().setStatusBarColor(getColor(R.color.suite_bg));
+            getWindow().setNavigationBarColor(getColor(R.color.suite_nav_bg));
         } else {
             setTheme(R.style.AppTheme);
         }
@@ -146,23 +162,26 @@ public class MainActivity extends AppCompatActivity {
 
         bottomNav = findViewById(R.id.LLBottomNav);
         brandBadge = findViewById(R.id.FLBrandBadge);
-        navTabVm = findViewById(R.id.NavTabVm);
-        navTabContainers = findViewById(R.id.NavTabContainers);
-        navTabShortcuts = findViewById(R.id.NavTabShortcuts);
-        navTabTools = findViewById(R.id.NavTabTools);
-        navIconVm = findViewById(R.id.NavIconVm);
-        navIconContainers = findViewById(R.id.NavIconContainers);
-        navIconShortcuts = findViewById(R.id.NavIconShortcuts);
-        navIconTools = findViewById(R.id.NavIconTools);
-        navLabelVm = findViewById(R.id.NavLabelVm);
-        navLabelContainers = findViewById(R.id.NavLabelContainers);
-        navLabelShortcuts = findViewById(R.id.NavLabelShortcuts);
-        navLabelTools = findViewById(R.id.NavLabelTools);
+        subTabBar = findViewById(R.id.LLSubTabBar);
+        subTab1 = findViewById(R.id.SubTab1);
+        subTab2 = findViewById(R.id.SubTab2);
+        subTab3 = findViewById(R.id.SubTab3);
+        navTabMachines = findViewById(R.id.NavTabMachines);
+        navTabGetOs = findViewById(R.id.NavTabGetOs);
+        navTabConfig = findViewById(R.id.NavTabConfig);
+        navIndMachines = findViewById(R.id.NavIndMachines);
+        navIndGetOs = findViewById(R.id.NavIndGetOs);
+        navIndConfig = findViewById(R.id.NavIndConfig);
+        navIconMachines = findViewById(R.id.NavIconMachines);
+        navIconGetOs = findViewById(R.id.NavIconGetOs);
+        navIconConfig = findViewById(R.id.NavIconConfig);
+        navLabelMachines = findViewById(R.id.NavLabelMachines);
+        navLabelGetOs = findViewById(R.id.NavLabelGetOs);
+        navLabelConfig = findViewById(R.id.NavLabelConfig);
 
-        navTabVm.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_windows_vm));
-        navTabContainers.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_containers));
-        navTabShortcuts.setOnClickListener(v -> selectPrimaryTab(R.id.main_menu_shortcuts));
-        navTabTools.setOnClickListener(v -> selectPrimaryTab(TAB_TOOLS_ID));
+        navTabMachines.setOnClickListener(v -> selectPrimaryTab(machinesSubId));
+        navTabGetOs.setOnClickListener(v -> selectPrimaryTab(getOsSubId));
+        navTabConfig.setOnClickListener(v -> selectPrimaryTab(configSubId));
 
         updateBanner = findViewById(R.id.LLUpdateBanner);
         tvUpdateBannerTitle = findViewById(R.id.TVUpdateBannerTitle);
@@ -186,6 +205,16 @@ public class MainActivity extends AppCompatActivity {
 
         setSupportActionBar(findViewById(R.id.Toolbar));
         getSupportFragmentManager().addOnBackStackChangedListener(this::syncHeaderAndNavChrome);
+        getSupportFragmentManager().registerFragmentLifecycleCallbacks(
+                new FragmentManager.FragmentLifecycleCallbacks() {
+                    @Override
+                    public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f, @NonNull View v, @Nullable Bundle savedInstanceState) {
+                        if (!editInputControls && fm.getBackStackEntryCount() == 0) {
+                            syncRootHeaderTitle();
+                        }
+                    }
+                },
+                false);
 
         saveManager = new SaveManager(this);
         containerManager = new ContainerManager(this);
@@ -440,8 +469,8 @@ public class MainActivity extends AppCompatActivity {
             fragmentManager.popBackStack();
             return;
         }
-        if (activePrimaryTabId != R.id.main_menu_windows_vm) {
-            selectPrimaryTab(R.id.main_menu_windows_vm);
+        if (activeHubTab != HUB_MACHINES) {
+            selectPrimaryTab(machinesSubId);
             return;
         }
         finish();
@@ -511,54 +540,79 @@ public class MainActivity extends AppCompatActivity {
         Fragment subFragment = null;
         switch (menuItemId) {
             case R.id.main_menu_windows_vm:
-                activePrimaryTabId = R.id.main_menu_windows_vm;
-                showRootFragment(new WindowsVmFragment());
+                activeHubTab = HUB_MACHINES;
+                machinesSubId = R.id.main_menu_windows_vm;
+                activePrimaryTabId = machinesSubId;
+                showRootFragment(new MachinesFragment());
                 break;
             case R.id.main_menu_containers:
-                activePrimaryTabId = R.id.main_menu_containers;
+                activeHubTab = HUB_MACHINES;
+                machinesSubId = R.id.main_menu_containers;
+                activePrimaryTabId = machinesSubId;
                 showRootFragment(new ContainersFragment());
                 break;
             case R.id.main_menu_shortcuts:
-                activePrimaryTabId = R.id.main_menu_shortcuts;
+                activeHubTab = HUB_MACHINES;
+                machinesSubId = R.id.main_menu_shortcuts;
+                activePrimaryTabId = machinesSubId;
                 showRootFragment(new ShortcutsFragment());
                 break;
-            case TAB_TOOLS_ID:
-                activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
+            case TAB_GET_OS_WINDOWS_ID:
+                activeHubTab = HUB_GET_OS;
+                getOsSubId = TAB_GET_OS_WINDOWS_ID;
+                activePrimaryTabId = TAB_GET_OS_WINDOWS_ID;
+                showRootFragment(new GetOsFragment());
+                break;
+            case R.id.main_menu_contents:
+                activeHubTab = HUB_GET_OS;
+                getOsSubId = R.id.main_menu_contents;
+                activePrimaryTabId = getOsSubId;
+                showRootFragment(new ContentsFragment());
+                break;
+            case R.id.main_menu_adrenotools_gpu_drivers:
+                activeHubTab = HUB_GET_OS;
+                getOsSubId = R.id.main_menu_adrenotools_gpu_drivers;
+                activePrimaryTabId = getOsSubId;
+                showRootFragment(new AdrenotoolsFragment());
                 break;
             case R.id.main_menu_settings:
+                activeHubTab = HUB_CONFIG;
+                configSubId = R.id.main_menu_settings;
+                activePrimaryTabId = configSubId;
+                showRootFragment(new SettingsFragment());
+                break;
+            case TAB_TOOLS_ID:
+                activeHubTab = HUB_CONFIG;
+                configSubId = TAB_TOOLS_ID;
                 activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
-                subFragment = new SettingsFragment();
+                showRootFragment(new ConfigFragment());
                 break;
             case R.id.main_menu_input_controls:
+                activeHubTab = HUB_CONFIG;
+                configSubId = TAB_TOOLS_ID;
                 activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
+                showRootFragment(new ConfigFragment());
                 subFragment = new InputControlsFragment(selectedProfileId);
                 break;
             case R.id.main_menu_box_rc:
+                activeHubTab = HUB_CONFIG;
+                configSubId = TAB_TOOLS_ID;
                 activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
+                showRootFragment(new ConfigFragment());
                 subFragment = new Box86_64RCFragment();
                 break;
-            case R.id.main_menu_contents:
-                activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
-                subFragment = new ContentsFragment();
-                break;
-            case R.id.main_menu_adrenotools_gpu_drivers:
-                activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
-                subFragment = new AdrenotoolsFragment();
-                break;
             case R.id.main_menu_saves:
+                activeHubTab = HUB_CONFIG;
+                configSubId = TAB_TOOLS_ID;
                 activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
+                showRootFragment(new ConfigFragment());
                 subFragment = new SavesFragment();
                 break;
             default:
+                activeHubTab = HUB_CONFIG;
+                configSubId = TAB_TOOLS_ID;
                 activePrimaryTabId = TAB_TOOLS_ID;
-                showRootFragment(new VirexonToolsFragment());
+                showRootFragment(new ConfigFragment());
                 break;
         }
         updateBottomNavSelection();
@@ -566,6 +620,23 @@ public class MainActivity extends AppCompatActivity {
         if (subFragment != null) {
             openSubFragment(subFragment);
         }
+    }
+
+    public void openVmCreateFromCatalog() {
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        if (fragmentManager.getBackStackEntryCount() > 0) {
+            fragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        }
+        activeHubTab = HUB_MACHINES;
+        machinesSubId = R.id.main_menu_windows_vm;
+        activePrimaryTabId = machinesSubId;
+        MachinesFragment frag = new MachinesFragment();
+        Bundle args = new Bundle();
+        args.putBoolean("open_create", true);
+        frag.setArguments(args);
+        showRootFragment(frag);
+        updateBottomNavSelection();
+        syncHeaderAndNavChrome();
     }
 
     public void openSubFragment(Fragment fragment) {
@@ -588,30 +659,77 @@ public class MainActivity extends AppCompatActivity {
         if (bottomNav != null) {
             bottomNav.setVisibility(isSubScreen ? View.GONE : View.VISIBLE);
         }
+        if (subTabBar != null) {
+            subTabBar.setVisibility(isSubScreen ? View.GONE : View.VISIBLE);
+        }
         if (brandBadge != null) {
-            brandBadge.setVisibility(isSubScreen ? View.GONE : View.VISIBLE);
+            brandBadge.setVisibility((!isSubScreen && activeHubTab == HUB_MACHINES) ? View.VISIBLE : View.GONE);
         }
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(isSubScreen);
             if (isSubScreen) {
                 actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_back);
+            } else {
+                syncRootHeaderTitle();
             }
         }
     }
 
-    private void updateBottomNavSelection() {
-        applyTabStyle(navTabVm, navIconVm, navLabelVm, activePrimaryTabId == R.id.main_menu_windows_vm);
-        applyTabStyle(navTabContainers, navIconContainers, navLabelContainers, activePrimaryTabId == R.id.main_menu_containers);
-        applyTabStyle(navTabShortcuts, navIconShortcuts, navLabelShortcuts, activePrimaryTabId == R.id.main_menu_shortcuts);
-        applyTabStyle(navTabTools, navIconTools, navLabelTools, activePrimaryTabId == TAB_TOOLS_ID);
+    private void syncRootHeaderTitle() {
+        ActionBar actionBar = getSupportActionBar();
+        if (actionBar == null) return;
+        if (activeHubTab == HUB_MACHINES) {
+            actionBar.setTitle(R.string.app_name);
+        } else if (activeHubTab == HUB_GET_OS) {
+            actionBar.setTitle(R.string.tab_get_os);
+        } else {
+            actionBar.setTitle(R.string.tab_config);
+        }
     }
 
-    private void applyTabStyle(View tab, ImageView icon, TextView label, boolean selected) {
-        if (tab != null) {
-            tab.setBackgroundResource(selected ? R.drawable.monolith_nav_pill_active : 0);
+    private void updateBottomNavSelection() {
+        applyTabStyle(navIndMachines, navIconMachines, navLabelMachines, activeHubTab == HUB_MACHINES);
+        applyTabStyle(navIndGetOs, navIconGetOs, navLabelGetOs, activeHubTab == HUB_GET_OS);
+        applyTabStyle(navIndConfig, navIconConfig, navLabelConfig, activeHubTab == HUB_CONFIG);
+        updateSubTabBar();
+    }
+
+    private void updateSubTabBar() {
+        if (subTabBar == null || subTab1 == null || subTab2 == null || subTab3 == null) return;
+        if (activeHubTab == HUB_MACHINES) {
+            subTab3.setVisibility(View.VISIBLE);
+            configureSegment(subTab1, R.string.sub_tab_vm, R.id.main_menu_windows_vm, activePrimaryTabId == R.id.main_menu_windows_vm);
+            configureSegment(subTab2, R.string.sub_tab_containers, R.id.main_menu_containers, activePrimaryTabId == R.id.main_menu_containers);
+            configureSegment(subTab3, R.string.sub_tab_shortcuts, R.id.main_menu_shortcuts, activePrimaryTabId == R.id.main_menu_shortcuts);
+        } else if (activeHubTab == HUB_GET_OS) {
+            subTab3.setVisibility(View.VISIBLE);
+            configureSegment(subTab1, R.string.sub_tab_windows, TAB_GET_OS_WINDOWS_ID, activePrimaryTabId == TAB_GET_OS_WINDOWS_ID);
+            configureSegment(subTab2, R.string.sub_tab_packages, R.id.main_menu_contents, activePrimaryTabId == R.id.main_menu_contents);
+            configureSegment(subTab3, R.string.sub_tab_drivers, R.id.main_menu_adrenotools_gpu_drivers, activePrimaryTabId == R.id.main_menu_adrenotools_gpu_drivers);
+        } else {
+            subTab3.setVisibility(View.GONE);
+            configureSegment(subTab1, R.string.sub_tab_tools, TAB_TOOLS_ID, activePrimaryTabId == TAB_TOOLS_ID);
+            configureSegment(subTab2, R.string.sub_tab_settings, R.id.main_menu_settings, activePrimaryTabId == R.id.main_menu_settings);
         }
-        int color = getColor(selected ? R.color.monolith_accent_bright : R.color.monolith_text_subtle);
+    }
+
+    private void configureSegment(TextView view, int labelRes, int targetMenuId, boolean selected) {
+        view.setText(labelRes);
+        view.setBackgroundResource(selected ? R.drawable.suite_segmented_active : 0);
+        view.setTextColor(getColor(selected ? R.color.suite_text_primary : R.color.suite_text_muted));
+        view.setOnClickListener(v -> {
+            if (activePrimaryTabId != targetMenuId) {
+                selectPrimaryTab(targetMenuId);
+            }
+        });
+    }
+
+    private void applyTabStyle(View indicator, ImageView icon, TextView label, boolean selected) {
+        if (indicator != null) {
+            indicator.setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+        }
+        int color = getColor(selected ? R.color.suite_accent_bright : R.color.suite_text_subtle);
         if (icon != null) {
             icon.setColorFilter(color);
         }

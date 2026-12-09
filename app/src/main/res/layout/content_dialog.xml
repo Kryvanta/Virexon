@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="@drawable/monolith_card_bg"
+    android:background="@drawable/suite_card_bg"
     android:orientation="vertical"
     android:padding="18dp">
 
@@ -26,13 +26,13 @@
                 android:layout_height="24dp"
                 android:layout_marginEnd="10dp"
                 android:visibility="gone"
-                app:tint="@color/monolith_accent" />
+                app:tint="@color/suite_accent" />
 
             <TextView
                 android:id="@+id/TVTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/monolith_text_primary"
+                android:textColor="@color/suite_text_primary"
                 android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -45,7 +45,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="10dp"
-        android:textColor="@color/monolith_text_muted"
+        android:textColor="@color/suite_text_muted"
         android:textSize="15sp"
         android:visibility="gone" />
 
@@ -61,7 +61,7 @@
         android:layout_width="340dp"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:divider="@color/monolith_divider"
+        android:divider="@color/suite_divider"
         android:dividerHeight="1dp"
         android:visibility="gone" />
 
@@ -79,7 +79,7 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="8dp"
         android:text="Extra Option"
-        android:textColor="@color/monolith_text_primary"
+        android:textColor="@color/suite_text_primary"
         android:visibility="gone" />
 
     <LinearLayout
@@ -101,7 +101,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textColor="@color/monolith_accent"
+                android:textColor="@color/suite_accent"
                 android:textStyle="bold"
                 android:visibility="gone" />
 

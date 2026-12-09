@@ -142,7 +142,7 @@
             android:layout_height="wrap_content"
             android:textStyle="bold"
             android:text="@string/external_controllers"
-            android:textColor="@color/monolith_accent"
+            android:textColor="@color/suite_accent"
             android:layout_marginTop="8dp" />
 
         <View style="@style/HorizontalLine" />
