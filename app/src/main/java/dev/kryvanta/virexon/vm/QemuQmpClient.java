@@ -22,7 +22,6 @@ public final class QemuQmpClient {
 
     private static final int CONNECT_TIMEOUT_MS = 3000;
     private static final int READ_TIMEOUT_MS = 3000;
-    private static final Pattern STATUS_PATTERN = Pattern.compile("\"status\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern DESC_PATTERN = Pattern.compile("\"desc\"\\s*:\\s*\"([^\"]+)\"");
     private static final Object QMP_IO_LOCK = new Object();
 
@@ -79,12 +78,6 @@ public final class QemuQmpClient {
 
     public void resumeVm() throws IOException {
         execute("cont", null);
-    }
-
-    public String queryStatus() throws IOException {
-        String resp = execute("query-status", null);
-        Matcher m = STATUS_PATTERN.matcher(resp);
-        return m.find() ? m.group(1) : "";
     }
 
     /** Ejects media from the QEMU optical qdev id (e.g. {@link #DEVICE_CD0}). */

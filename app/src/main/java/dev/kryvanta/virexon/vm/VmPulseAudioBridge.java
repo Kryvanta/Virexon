@@ -78,10 +78,6 @@ public final class VmPulseAudioBridge {
         return lastError;
     }
 
-    public int getMonitorTcpPort() {
-        return monitorTcpPort;
-    }
-
     public boolean isMuted() {
         return muted;
     }

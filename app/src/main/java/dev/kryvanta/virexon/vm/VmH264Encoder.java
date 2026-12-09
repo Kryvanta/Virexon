@@ -65,14 +65,6 @@ public final class VmH264Encoder {
         return srcHeight;
     }
 
-    public int getEncWidth() {
-        return encWidth;
-    }
-
-    public int getEncHeight() {
-        return encHeight;
-    }
-
     private void prepareAndStart() throws IOException {
         MediaCodec mc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
         try {

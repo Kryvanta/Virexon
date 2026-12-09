@@ -132,10 +132,6 @@ public final class VmLaptopWebServer {
         return activeStreams.get() > 0;
     }
 
-    public boolean hasActiveStreams() {
-        return hasActiveH264Streams() || hasActiveMjpegStreams();
-    }
-
     public void notifyFramebufferSize(int width, int height) {
         if (width <= 0 || height <= 0) return;
         boolean changed = fbWidth != width || fbHeight != height;
@@ -302,10 +298,10 @@ public final class VmLaptopWebServer {
                     try {
                         pool.execute(() -> handleClient(client));
                     } catch (RejectedExecutionException rejected) {
-                        closeQuietly(client);
+                        VmHttpUtils.closeQuietly(client);
                     }
                 } else {
-                    closeQuietly(client);
+                    VmHttpUtils.closeQuietly(client);
                 }
             } catch (IOException e) {
                 if (!running.get()) break;
@@ -623,7 +619,7 @@ public final class VmLaptopWebServer {
                     Thread.currentThread().interrupt();
                 } catch (IOException ignored) {
                 } finally {
-                    closeQuietly(socket);
+                    VmHttpUtils.closeQuietly(socket);
                 }
             }, "VirexonWsWrite");
             writerThread.setDaemon(true);
@@ -636,7 +632,7 @@ public final class VmLaptopWebServer {
             if (writerThread != null) {
                 writerThread.interrupt();
             }
-            closeQuietly(socket);
+            VmHttpUtils.closeQuietly(socket);
         }
     }
 
@@ -814,15 +810,6 @@ public final class VmLaptopWebServer {
     ) throws IOException {
         String extra = (setCookie != null && !setCookie.isEmpty()) ? ("Set-Cookie: " + setCookie) : null;
         VmHttpUtils.writeResponse(out, code, reason, type, extra, body, false);
-    }
-
-    private static void closeQuietly(Socket socket) {
-        if (socket != null) {
-            try {
-                socket.close();
-            } catch (IOException ignored) {
-            }
-        }
     }
 
     private static byte[] readFixedBytes(InputStream in, int len) throws IOException {

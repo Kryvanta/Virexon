@@ -22,6 +22,7 @@ import java.util.Locale;
 
 import dev.kryvanta.virexon.privilege.ShellProcessRunner;
 import dev.kryvanta.virexon.privilege.VirexonPrivilegeManager;
+import dev.kryvanta.virexon.vm.QemuCommandBuilder;
 
 /**
  * Detects physical external monitors (HDMI / USB-C DP) and wireless displays,
@@ -183,10 +184,10 @@ public final class ExternalDisplayHelper {
             if (VirexonPrivilegeManager.isRootGranted() || VirexonPrivilegeManager.isShizukuGranted()) {
                 StringBuilder cmd = new StringBuilder();
                 cmd.append("am start --display ").append(displayId)
-                        .append(" --windowingMode 1 -n ").append(shellQuote(compStr));
+                        .append(" --windowingMode 1 -n ").append(QemuCommandBuilder.shellQuote(compStr));
                 if (vmId != null && !vmId.isEmpty()) {
                     cmd.append(" --es ").append(VirexonVmDisplayActivity.EXTRA_VM_ID)
-                            .append(' ').append(shellQuote(vmId));
+                            .append(' ').append(QemuCommandBuilder.shellQuote(vmId));
                 }
                 if (containerId >= 0) {
                     cmd.append(" --ei container_id ").append(containerId);
@@ -204,11 +205,6 @@ public final class ExternalDisplayHelper {
         }, "VirexonExtLaunch");
         t.setDaemon(true);
         t.start();
-    }
-
-    private static String shellQuote(String s) {
-        if (s == null) return "''";
-        return "'" + s.replace("'", "'\"'\"'") + "'";
     }
 
     public static DisplayManager.DisplayListener registerListener(Context context, Runnable onChanged) {

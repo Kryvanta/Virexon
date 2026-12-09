@@ -129,10 +129,10 @@ public final class VmWebDavServer {
                     try {
                         pool.execute(() -> handleClient(client));
                     } catch (RejectedExecutionException rejected) {
-                        closeQuietly(client);
+                        VmHttpUtils.closeQuietly(client);
                     }
                 } else {
-                    closeQuietly(client);
+                    VmHttpUtils.closeQuietly(client);
                 }
             } catch (IOException e) {
                 if (!running.get()) {
@@ -738,15 +738,6 @@ public final class VmWebDavServer {
             boolean headOnly
     ) throws IOException {
         VmHttpUtils.writeResponse(out, code, reason, contentType, null, body, headOnly);
-    }
-
-    private static void closeQuietly(Socket socket) {
-        if (socket != null) {
-            try {
-                socket.close();
-            } catch (IOException ignored) {
-            }
-        }
     }
 
     private static void copyChunkedBody(InputStream in, OutputStream out, byte[] buf) throws IOException {

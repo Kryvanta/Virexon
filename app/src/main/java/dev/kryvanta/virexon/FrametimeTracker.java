@@ -56,11 +56,6 @@ public final class FrametimeTracker {
         return (float) sum / (float) count;
     }
 
-    public synchronized float getInstantFps() {
-        float avgMs = getAverageFrameTimeMs();
-        return avgMs > 0.1f ? (1000f / avgMs) : 0f;
-    }
-
     public synchronized float getOnePercentLowFps() {
         if (count == 0) return 0f;
         System.arraycopy(intervalsMs, 0, scratch, 0, count);
