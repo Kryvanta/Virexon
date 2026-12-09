@@ -14,6 +14,8 @@ local.properties
 *.keystore
 *.jks
 .release/
+.env
+.env.local
 
 # Native / CMake / NDK
 .cxx/
@@ -27,6 +29,11 @@ local.properties
 .vscode/
 .DS_Store
 Thumbs.db
+*.log
+*.bak
+*.old
+*.tmp
+*~
 
 # Downloaded Prebuilt Caches & Rootfs
 prebuilt-cache/

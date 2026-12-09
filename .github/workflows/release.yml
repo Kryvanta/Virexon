@@ -108,13 +108,13 @@ jobs:
           ## Install
 
           1. Download **Virexon-$VERSION.apk** below and install it on an ARM64 phone running Android 8.0+.
-          2. Use **Containers** (Proton ARM64EC + Turnip + DXVK) for Windows apps and 3D games, or **Windows ARM VM** (QEMU AArch64 + EDK2 UEFI) with your own Windows 10/11 ARM64 ISO/VHDX.
+          2. Under **Machines**, use **Containers** (Proton ARM64EC + Turnip + DXVK) for Windows apps and 3D games, or **Windows VM** (QEMU AArch64 + EDK2 UEFI) with your own Windows 10/11 ARM64 ISO/VHDX.
           3. Optional: install [Shizuku](https://shizuku.rikka.app/) or grant Root for 1-tap Phantom Process Killer protection and KVM / TCG Root Boost.
 
           ## Cài đặt
 
           1. Tải **Virexon-$VERSION.apk** bên dưới và cài lên điện thoại ARM64 chạy Android 8.0+.
-          2. Dùng mục **Containers** (Proton ARM64EC + Turnip + DXVK) cho app/game Windows, hoặc **Máy ảo Windows ARM** (QEMU AArch64 + EDK2 UEFI) với file ISO/VHDX Windows 10/11 ARM64 của bạn.
+          2. Trong tab **Machines**, dùng **Containers** (Proton ARM64EC + Turnip + DXVK) cho app/game Windows, hoặc **Windows VM** (QEMU AArch64 + EDK2 UEFI) với file ISO/VHDX Windows 10/11 ARM64 của bạn.
           3. Tùy chọn: cài [Shizuku](https://shizuku.rikka.app/) hoặc cấp Root để tắt Phantom Process Killer và bật KVM / TCG Root Boost.
 
           **Full Changelog**: $COMPARE_URL

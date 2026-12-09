@@ -27,7 +27,6 @@ mkdir -p "$STAGE_ROOT" "$PRUNED_ROOT"
 python3 - "$PACKAGES_FILE" "$CACHE_DIR/debs" "$TERMUX_REPO" "$STAGE_ROOT" <<'PY'
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
 import urllib.request
