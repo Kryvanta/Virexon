@@ -1,6 +1,7 @@
 // Virexon. SPDX-License-Identifier: AGPL-3.0-or-later
 package dev.kryvanta.virexon.vm;
 
+import android.graphics.Bitmap;
 import android.view.KeyEvent;
 
 import java.io.BufferedInputStream;
@@ -28,6 +29,57 @@ public final class RfbVncClient {
     public static final int ENCODING_RAW = 0;
     public static final int ENCODING_COPYRECT = 1;
     public static final int ENCODING_DESKTOP_SIZE = -223;
+    public static final int ENCODING_LAST_RECT = -224;
+
+    private static final boolean NATIVE_BLIT_AVAILABLE;
+
+    static {
+        boolean loaded = false;
+        try {
+            System.loadLibrary("winlator");
+            loaded = true;
+        } catch (Throwable ignored) {
+        }
+        NATIVE_BLIT_AVAILABLE = loaded;
+    }
+
+    private static native boolean nativeDecodeRawBgrxRect(
+            byte[] srcBytes,
+            int rx,
+            int ry,
+            int rw,
+            int rh,
+            int[] dstPixels,
+            int fbWidth,
+            int fbHeight
+    );
+
+    private static native boolean nativeBlitArgbToBitmap(
+            int[] srcPixels,
+            int fbWidth,
+            int fbHeight,
+            int dirtyX,
+            int dirtyY,
+            int dirtyW,
+            int dirtyH,
+            Bitmap dstBitmap
+    );
+
+    public static boolean blitArgbToBitmap(
+            int[] srcPixels,
+            int fbWidth,
+            int fbHeight,
+            int dirtyX,
+            int dirtyY,
+            int dirtyW,
+            int dirtyH,
+            Bitmap dstBitmap
+    ) {
+        if (!NATIVE_BLIT_AVAILABLE || srcPixels == null || dstBitmap == null) {
+            return false;
+        }
+        return nativeBlitArgbToBitmap(srcPixels, fbWidth, fbHeight, dirtyX, dirtyY, dirtyW, dirtyH, dstBitmap);
+    }
 
     public interface FrameListener {
         void onConnected(int width, int height, String desktopName);
@@ -43,6 +95,7 @@ public final class RfbVncClient {
     private final int port;
     private final FrameListener listener;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicBoolean trimRequested = new AtomicBoolean(false);
     private final Object writeLock = new Object();
     private final Object pointerLock = new Object();
     private boolean pointerMovePending = false;
@@ -103,7 +156,15 @@ public final class RfbVncClient {
         }
     }
 
+    public void trimBuffers() {
+        trimRequested.set(true);
+    }
+
     private void runLoop() {
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
+        } catch (Throwable ignored) {
+        }
         String disconnectReason = "Disconnected";
         try {
             connectWithRetry();
@@ -120,6 +181,9 @@ public final class RfbVncClient {
                 switch (msgType) {
                     case 0: // FramebufferUpdate
                         handleFramebufferUpdate();
+                        if (trimRequested.compareAndSet(true, false) && rawBuf.length > 256 * 1024) {
+                            rawBuf = new byte[0];
+                        }
                         break;
                     case 1: // SetColourMapEntries
                         in.readUnsignedByte();
@@ -171,14 +235,14 @@ public final class RfbVncClient {
             Socket s = new Socket();
             try {
                 try {
-                    s.setReceiveBufferSize(512 * 1024);
+                    s.setReceiveBufferSize(2 * 1024 * 1024);
                     s.setSendBufferSize(64 * 1024);
                 } catch (Exception ignored) {
                 }
                 s.connect(new InetSocketAddress(host, port), 500);
                 s.setTcpNoDelay(true);
                 socket = s;
-                in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 262144));
+                in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1024 * 1024));
                 out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 16384));
                 return;
             } catch (IOException e) {
@@ -270,13 +334,14 @@ public final class RfbVncClient {
             out.writeByte(0);
             out.writeByte(0);
 
-            // SetEncodings: Raw, CopyRect, DesktopSize
+            // SetEncodings: Raw, CopyRect, DesktopSize, LastRect
             out.writeByte(2);
             out.writeByte(0);
-            out.writeShort(3);
+            out.writeShort(4);
             out.writeInt(ENCODING_RAW);
             out.writeInt(ENCODING_COPYRECT);
             out.writeInt(ENCODING_DESKTOP_SIZE);
+            out.writeInt(ENCODING_LAST_RECT);
             out.flush();
         }
     }
@@ -297,7 +362,9 @@ public final class RfbVncClient {
             int h = in.readUnsignedShort();
             int encoding = in.readInt();
 
-            if (encoding == ENCODING_DESKTOP_SIZE) {
+            if (encoding == ENCODING_LAST_RECT) {
+                break;
+            } else if (encoding == ENCODING_DESKTOP_SIZE) {
                 if (w > 0 && h > 0 && w <= 4096 && h <= 4096) {
                     width = w;
                     height = h;
@@ -371,6 +438,9 @@ public final class RfbVncClient {
         long requiredBytes = (long) rw * rh * 4L;
         if (requiredBytes > Integer.MAX_VALUE || srcBytes.length < requiredBytes) return;
         if (dstPixels.length < (long) fbWidth * fbHeight) return;
+        if (NATIVE_BLIT_AVAILABLE && nativeDecodeRawBgrxRect(srcBytes, rx, ry, rw, rh, dstPixels, fbWidth, fbHeight)) {
+            return;
+        }
 
         int rowStart = Math.max(0, -ry);
         int rowEnd = Math.min(rh, fbHeight - ry);
@@ -385,9 +455,14 @@ public final class RfbVncClient {
         if (rx == 0 && rw == fbWidth && rowStart == 0 && rowEnd == rh && colStart == 0 && colEnd == rw) {
             int dstStart = ry * fbWidth;
             int count = rw * rh;
-            intBuf.get(dstPixels, dstStart, count);
-            for (int i = dstStart, end = dstStart + count; i < end; i++) {
-                dstPixels[i] |= 0xff000000;
+            final int strip = 4096;
+            for (int off = 0; off < count; off += strip) {
+                int n = Math.min(strip, count - off);
+                int dstOff = dstStart + off;
+                intBuf.get(dstPixels, dstOff, n);
+                for (int i = dstOff, end = dstOff + n; i < end; i++) {
+                    dstPixels[i] |= 0xff000000;
+                }
             }
             return;
         }
@@ -646,24 +721,51 @@ public final class RfbVncClient {
                 return 0xffc0;
             case KeyEvent.KEYCODE_F4:
                 return 0xffc1;
+            case KeyEvent.KEYCODE_F5:
+                return 0xffc2;
+            case KeyEvent.KEYCODE_F6:
+                return 0xffc3;
+            case KeyEvent.KEYCODE_F7:
+                return 0xffc4;
+            case KeyEvent.KEYCODE_F8:
+                return 0xffc5;
+            case KeyEvent.KEYCODE_F9:
+                return 0xffc6;
             case KeyEvent.KEYCODE_F10:
                 return 0xffc7;
+            case KeyEvent.KEYCODE_F11:
+                return 0xffc8;
             case KeyEvent.KEYCODE_F12:
                 return 0xffc9;
+            case KeyEvent.KEYCODE_INSERT:
+                return 0xff63;
+            case KeyEvent.KEYCODE_SYSRQ:
+                return 0xff61;
+            case KeyEvent.KEYCODE_CAPS_LOCK:
+                return 0xffe5;
             case KeyEvent.KEYCODE_SHIFT_LEFT:
                 return 0xffe1;
             case KeyEvent.KEYCODE_SHIFT_RIGHT:
                 return 0xffe2;
             case KeyEvent.KEYCODE_CTRL_LEFT:
                 return 0xffe3;
+            case KeyEvent.KEYCODE_CTRL_RIGHT:
+                return 0xffe4;
             case KeyEvent.KEYCODE_ALT_LEFT:
                 return 0xffe9;
+            case KeyEvent.KEYCODE_ALT_RIGHT:
+                return 0xffea;
             case KeyEvent.KEYCODE_META_LEFT:
                 return 0xffeb;
+            case KeyEvent.KEYCODE_META_RIGHT:
+                return 0xffec;
             default:
                 int uni = event.getUnicodeChar();
                 if (uni >= 0x20 && uni <= 0x7e) {
                     return uni;
+                }
+                if (uni >= 0x80) {
+                    return 0x01000000 | uni;
                 }
                 return 0;
         }

@@ -5,7 +5,9 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.os.Build;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.util.Locale;
 
 /**
@@ -89,5 +91,59 @@ public final class VirexonHardwareProbe {
         if (bytes <= 0L) return "0 GB";
         double gib = bytes / (1024.0 * 1024.0 * 1024.0);
         return String.format(Locale.US, "%.1f GB", gib);
+    }
+
+    public static String detectBigCoreHexMask() {
+        int total = 0;
+        long[] scores = new long[64];
+        long maxScore = 0L;
+        for (int cpu = 0; cpu < 64; cpu++) {
+            File maxFreqFile = new File("/sys/devices/system/cpu/cpu" + cpu + "/cpufreq/cpuinfo_max_freq");
+            long val = readFirstLong(maxFreqFile);
+            if (val <= 0L) {
+                val = readFirstLong(new File("/sys/devices/system/cpu/cpu" + cpu + "/cpu_capacity"));
+            }
+            if (val <= 0L) {
+                File onlineFile = new File("/sys/devices/system/cpu/cpu" + cpu + "/online");
+                if (!onlineFile.exists()) {
+                    break;
+                }
+                total++;
+                continue;
+            }
+            scores[cpu] = val;
+            if (val > maxScore) {
+                maxScore = val;
+            }
+            total++;
+        }
+        if (total <= 2 || total > 64 || maxScore <= 0L) {
+            return "";
+        }
+        long mask = 0L;
+        int bigCount = 0;
+        for (int i = 0; i < total; i++) {
+            if (scores[i] > 0L && scores[i] * 10L >= maxScore * 6L) {
+                mask |= (1L << i);
+                bigCount++;
+            }
+        }
+        if (bigCount < 2 || bigCount >= total || mask == 0L) {
+            return "";
+        }
+        return Long.toHexString(mask);
+    }
+
+    private static long readFirstLong(File file) {
+        if (file == null || !file.isFile() || !file.canRead()) {
+            return 0L;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line = reader.readLine();
+            if (line == null) return 0L;
+            return Long.parseLong(line.trim());
+        } catch (Exception ignored) {
+            return 0L;
+        }
     }
 }

@@ -93,7 +93,13 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService renderExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "VirexonVmPresenter");
+        Thread t = new Thread(() -> {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
+            } catch (Throwable ignored) {
+            }
+            r.run();
+        }, "VirexonVmPresenter");
         t.setDaemon(true);
         return t;
     });
@@ -1024,7 +1030,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                             fbHeight = latestHeight;
                             activeFbWidth = latestWidth;
                             activeFbHeight = latestHeight;
-                            framebufferBitmap.setPixels(latestPixels, 0, latestWidth, 0, 0, latestWidth, latestHeight);
+                            if (!RfbVncClient.blitArgbToBitmap(
+                                    latestPixels, latestWidth, latestHeight,
+                                    0, 0, latestWidth, latestHeight, framebufferBitmap)) {
+                                framebufferBitmap.setPixels(latestPixels, 0, latestWidth, 0, 0, latestWidth, latestHeight);
+                            }
                             hasDirtyPixels = false;
                             dirtyMinX = Integer.MAX_VALUE;
                             dirtyMinY = Integer.MAX_VALUE;
@@ -1039,7 +1049,11 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
                             int cw = Math.max(0, Math.min(latestWidth, dirtyMaxX) - cx);
                             int ch = Math.max(0, Math.min(latestHeight, dirtyMaxY) - cy);
                             if (cw > 0 && ch > 0) {
-                                framebufferBitmap.setPixels(latestPixels, cy * latestWidth + cx, latestWidth, cx, cy, cw, ch);
+                                if (!RfbVncClient.blitArgbToBitmap(
+                                        latestPixels, latestWidth, latestHeight,
+                                        cx, cy, cw, ch, framebufferBitmap)) {
+                                    framebufferBitmap.setPixels(latestPixels, cy * latestWidth + cx, latestWidth, cx, cy, cw, ch);
+                                }
                             }
                             hasDirtyPixels = false;
                             dirtyMinX = Integer.MAX_VALUE;
@@ -1550,6 +1564,15 @@ public class VirexonVmDisplayActivity extends AppCompatActivity implements Surfa
             tvAccelStatus.setTextColor(SuiteTheme.WARN);
         } else {
             tvAccelStatus.setTextColor(getResources().getColor(R.color.suite_success, null));
+        }
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        RfbVncClient vnc = vncClient;
+        if (vnc != null && level >= TRIM_MEMORY_RUNNING_LOW) {
+            vnc.trimBuffers();
         }
     }
 

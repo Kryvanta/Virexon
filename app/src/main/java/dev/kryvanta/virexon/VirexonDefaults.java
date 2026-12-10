@@ -40,7 +40,7 @@ public final class VirexonDefaults {
 
     public static String defaultDxWrapperConfig() {
         return "version=" + DEFAULT_DXVK_VERSION
-                + ",framerate=0,maxDeviceMemory=0,async=0,asyncCache=0"
+                + ",framerate=0,maxDeviceMemory=0,async=1,asyncCache=1"
                 + ",vkd3dVersion=" + DEFAULT_VKD3D_VERSION
                 + ",vkd3dLevel=12_1";
     }

@@ -97,6 +97,7 @@ public final class QemuProcessRunner {
         );
 
         String libDir = QemuRuntimeInstaller.getLibDir(context).getAbsolutePath();
+        final String bigCoreMask = accelMode.requiresRoot ? VirexonHardwareProbe.detectBigCoreHexMask() : "";
         ProcessBuilder pb;
         if (accelMode.requiresRoot) {
             VirexonPrivilegeManager.applyRootRuntimeBoost();
@@ -105,13 +106,15 @@ public final class QemuProcessRunner {
                     tmpDir.getAbsolutePath(),
                     qemuArgs,
                     pidFile.getAbsolutePath(),
-                    accelMode.requiresRoot
+                    accelMode.requiresRoot,
+                    bigCoreMask
             );
             pb = new ProcessBuilder("/system/bin/sh", "-c", ShellProcessRunner.wrapSuCommand(cmd));
         } else {
             pb = new ProcessBuilder(qemuArgs);
             pb.environment().put("LD_LIBRARY_PATH", libDir);
             pb.environment().put("TMPDIR", tmpDir.getAbsolutePath());
+            pb.environment().put("G_SLICE", "always-malloc");
         }
         pb.directory(vmDir);
         pb.redirectErrorStream(true);
@@ -123,6 +126,7 @@ public final class QemuProcessRunner {
                  BufferedReader reader = new BufferedReader(
                          new InputStreamReader(running.getInputStream(), StandardCharsets.UTF_8))) {
                 String header = "[Virexon VM] mode=" + accelMode.displayLabel
+                        + (bigCoreMask.isEmpty() ? "" : " affinity=0x" + bigCoreMask)
                         + " vnc=127.0.0.1:" + config.vncPort
                         + "\n[Virexon VM] cmd=" + String.join(" ", qemuArgs) + "\n";
                 logOut.write(header.getBytes(StandardCharsets.UTF_8));

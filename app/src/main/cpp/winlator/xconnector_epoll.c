@@ -12,10 +12,25 @@
 #include <android/log.h>
 
 #define printf(...) __android_log_print(ANDROID_LOG_DEBUG, "System.out", __VA_ARGS__);
-#define MAX_EVENTS 10
+#define MAX_EVENTS 32
 #define MAX_FDS 32
 
-struct epoll_event events[MAX_EVENTS];
+static jmethodID g_handleNewConnMid = NULL;
+static jmethodID g_handleExistingConnMid = NULL;
+static jmethodID g_addAncillaryFdMid = NULL;
+
+static jmethodID get_xconnector_method(JNIEnv *env, jobject obj, jmethodID *cache, const char *name, const char *sig) {
+    jmethodID mid = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    if (!mid) {
+        jclass cls = (*env)->GetObjectClass(env, obj);
+        if (cls) {
+            mid = (*env)->GetMethodID(env, cls, name, sig);
+            (*env)->DeleteLocalRef(env, cls);
+            if (mid) __atomic_store_n(cache, mid, __ATOMIC_RELEASE);
+        }
+    }
+    return mid;
+}
 
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_XConnectorEpoll_createAFUnixSocket(JNIEnv *env, jobject obj,
@@ -58,10 +73,11 @@ JNIEXPORT jboolean JNICALL
 Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *env, jobject obj,
                                                                  jint epollFd, jint serverFd,
                                                                  jboolean addClientToEpoll) {
-    jclass cls = (*env)->GetObjectClass(env, obj);
-    jmethodID handleNewConnection = (*env)->GetMethodID(env, cls, "handleNewConnection", "(I)V");
-    jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
+    jmethodID handleNewConnection = get_xconnector_method(env, obj, &g_handleNewConnMid, "handleNewConnection", "(I)V");
+    jmethodID handleExistingConnection = get_xconnector_method(env, obj, &g_handleExistingConnMid, "handleExistingConnection", "(I)V");
+    if (!handleNewConnection || !handleExistingConnection) return JNI_FALSE;
 
+    struct epoll_event events[MAX_EVENTS];
     int numFds = epoll_wait(epollFd, events, MAX_EVENTS, -1);
     for (int i = 0; i < numFds; i++) {
         if (events[i].data.fd == serverFd) {
@@ -151,11 +167,12 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
             if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
                 int numFds = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
                 if (numFds > 0) {
-                    jclass cls = (*env)->GetObjectClass(env, obj);
-                    jmethodID addAncillaryFd = (*env)->GetMethodID(env, cls, "addAncillaryFd", "(I)V");
-                    for (int i = 0; i < numFds; i++) {
-                        int ancillaryFd = ((int*)CMSG_DATA(cmsg))[i];
-                        (*env)->CallVoidMethod(env, obj, addAncillaryFd, ancillaryFd);
+                    jmethodID addAncillaryFd = get_xconnector_method(env, obj, &g_addAncillaryFdMid, "addAncillaryFd", "(I)V");
+                    if (addAncillaryFd) {
+                        for (int i = 0; i < numFds; i++) {
+                            int ancillaryFd = ((int*)CMSG_DATA(cmsg))[i];
+                            (*env)->CallVoidMethod(env, obj, addAncillaryFd, ancillaryFd);
+                        }
                     }
                 }
             }
@@ -207,9 +224,10 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env,
     if (res < 0 || (pfds[1].revents & POLLIN)) return JNI_FALSE;
 
     if (pfds[0].revents & POLLIN) {
-        jclass cls = (*env)->GetObjectClass(env, obj);
-        jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
-        (*env)->CallVoidMethod(env, obj, handleExistingConnection, clientFd);
+        jmethodID handleExistingConnection = get_xconnector_method(env, obj, &g_handleExistingConnMid, "handleExistingConnection", "(I)V");
+        if (handleExistingConnection) {
+            (*env)->CallVoidMethod(env, obj, handleExistingConnection, clientFd);
+        }
     }
     return JNI_TRUE;
 }
@@ -217,7 +235,9 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env,
 JNIEXPORT jintArray JNICALL
 Java_com_winlator_cmod_xconnector_XConnectorEpoll_pollEpollEvents(JNIEnv *env, jobject obj,
                                                              jint epollFd, jint maxEvents) {
-    struct epoll_event events[maxEvents];
+    if (maxEvents <= 0) return NULL;
+    if (maxEvents > 64) maxEvents = 64;
+    struct epoll_event events[64];
     int numFds = epoll_wait(epollFd, events, maxEvents, -1); // Wait indefinitely
 
     if (numFds < 0) return NULL;

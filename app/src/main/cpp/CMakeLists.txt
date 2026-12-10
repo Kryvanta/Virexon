@@ -11,6 +11,7 @@ add_library(winlator SHARED
         winlator/sysvshared_memory.c
         winlator/xconnector_epoll.c
         winlator/alsa_client.c
+        winlator/vnc_blit.c
         winlator/vulkan.cpp
 )
 

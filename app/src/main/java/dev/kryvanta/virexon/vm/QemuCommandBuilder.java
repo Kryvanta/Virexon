@@ -20,6 +20,9 @@ public final class QemuCommandBuilder {
         }
         long hostRamMb = hostTotalRamBytes / (1024L * 1024L);
         long headroomMb = hostRamMb - vmRamMb;
+        if (hostRamMb >= 14336 && headroomMb >= 6144) {
+            return 768;
+        }
         if (hostRamMb >= 10240 && headroomMb >= 3072) {
             return 512;
         }
@@ -77,7 +80,7 @@ public final class QemuCommandBuilder {
             int qmpPort,
             int tcgTbSizeMb
     ) {
-        int tbSizeMb = Math.max(128, Math.min(512, tcgTbSizeMb));
+        int tbSizeMb = Math.max(128, Math.min(768, tcgTbSizeMb));
         List<String> args = new ArrayList<>();
         args.add(qemuBinaryPath);
         if (shareQemuDirPath != null && !shareQemuDirPath.isEmpty()) {
@@ -127,6 +130,12 @@ public final class QemuCommandBuilder {
         args.add("usb-kbd");
         args.add("-device");
         args.add("usb-tablet");
+        args.add("-object");
+        args.add("rng-random,filename=/dev/urandom,id=rng0");
+        args.add("-device");
+        args.add("virtio-rng-pci,rng=rng0");
+        args.add("-device");
+        args.add("virtio-balloon-pci");
 
         boolean hasIso = config.isoPath != null && !config.isoPath.trim().isEmpty();
 
@@ -135,7 +144,8 @@ public final class QemuCommandBuilder {
             String diskDriveOpt = "if=none,id=hd0,file=" + escapeQemuOptValue(config.diskPath)
                     + ",format=" + fmt + ",cache=writeback,aio=threads";
             if ("qcow2".equals(fmt)) {
-                diskDriveOpt += ",l2-cache-size=8M,discard=unmap";
+                int l2CacheMb = Math.max(8, Math.min(32, (Math.max(64, config.diskSizeGb) + 7) / 8));
+                diskDriveOpt += ",l2-cache-size=" + l2CacheMb + "M,discard=unmap,detect-zeroes=unmap";
             }
             args.add("-drive");
             args.add(diskDriveOpt);
@@ -264,19 +274,40 @@ public final class QemuCommandBuilder {
             String pidFilePath,
             boolean niceBoost
     ) {
+        return buildShellCommandForRoot(libDir, tmpDir, qemuArgs, pidFilePath, niceBoost, null);
+    }
+
+    public static String buildShellCommandForRoot(
+            String libDir,
+            String tmpDir,
+            List<String> qemuArgs,
+            String pidFilePath,
+            boolean niceBoost,
+            String cpuAffinityMask
+    ) {
+        StringBuilder cmdSb = new StringBuilder();
+        if (niceBoost) {
+            cmdSb.append("nice -n -5 ");
+        }
+        for (int i = 0; i < qemuArgs.size(); i++) {
+            if (i > 0) cmdSb.append(' ');
+            cmdSb.append(shellQuote(qemuArgs.get(i)));
+        }
+        String execCmd = cmdSb.toString();
+
         StringBuilder sb = new StringBuilder();
         sb.append("export LD_LIBRARY_PATH=").append(shellQuote(libDir)).append("; ");
         if (tmpDir != null && !tmpDir.isEmpty()) {
             sb.append("export TMPDIR=").append(shellQuote(tmpDir)).append("; ");
         }
+        sb.append("export G_SLICE=always-malloc; ");
         sb.append("echo $$ > ").append(shellQuote(pidFilePath)).append("; ");
-        sb.append("exec ");
-        if (niceBoost) {
-            sb.append("nice -n -5 ");
-        }
-        for (int i = 0; i < qemuArgs.size(); i++) {
-            if (i > 0) sb.append(' ');
-            sb.append(shellQuote(qemuArgs.get(i)));
+        if (cpuAffinityMask != null && cpuAffinityMask.matches("[0-9a-fA-F]+")) {
+            sb.append("if command -v taskset >/dev/null 2>&1; then exec taskset ")
+                    .append(cpuAffinityMask).append(' ').append(execCmd)
+                    .append("; else exec ").append(execCmd).append("; fi");
+        } else {
+            sb.append("exec ").append(execCmd);
         }
         return sb.toString();
     }

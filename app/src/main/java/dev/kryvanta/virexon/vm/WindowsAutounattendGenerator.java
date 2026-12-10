@@ -50,6 +50,13 @@ public final class WindowsAutounattendGenerator {
         appendRunSyncRegValue(sb, 3, "Disable taskbar widgets feed", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh", "AllowNewsAndInterests", 0);
         appendRunSyncRegValue(sb, 4, "Disable SysMain background prefetch service", "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SysMain", "Start", 4);
         appendRunSyncRegValue(sb, 5, "Disable shell transparency effects for default profile", "HKU\\.DEFAULT\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "EnableTransparency", 0);
+        appendRunSyncRegValue(sb, 6, "Disable Windows Search indexing service", "HKLM\\SYSTEM\\CurrentControlSet\\Services\\WSearch", "Start", 4);
+        appendRunSyncRegValue(sb, 7, "Disable Diagnostics Tracking service", "HKLM\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack", "Start", 4);
+        appendRunSyncRegValue(sb, 8, "Disable Delivery Optimization P2P service", "HKLM\\SYSTEM\\CurrentControlSet\\Services\\DoSvc", "Start", 4);
+        appendRunSyncRegValue(sb, 9, "Disable Hibernation", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "HibernateEnabled", 0);
+        appendRunSyncRegValue(sb, 10, "Disable DWM window animations", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DWM", "DisallowAnimations", 1);
+        appendRunSyncRegValue(sb, 11, "Disable consumer feature auto-installs", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "DisableWindowsConsumerFeatures", 1);
+        appendRunSyncRegValue(sb, 12, "Disable Game DVR background capture", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR", "AllowGameDVR", 0);
         sb.append("      </RunSynchronous>\n")
                 .append("    </component>\n")
                 .append("  </settings>\n")
